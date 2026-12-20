@@ -1,0 +1,43 @@
+# SLEIGHBYTE '96
+
+An original 90s-style platformer, built as a single web page with no downloads or libraries.
+Every sprite, tile, backdrop, song and sound effect is generated in code.
+
+> **Dec 24th, 1996.** The very last gift of the night fell through a crack in the world and into the Glitch.
+> Pip, the tin courier, must chase it through four worlds before midnight.
+
+## Play
+
+Open `index.html` in any modern browser (phone or computer). Progress saves automatically in the browser.
+
+| | Keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Move | Arrows / WASD | D-pad | Stick / D-pad |
+| Jump | Z / Space | A | A |
+| Dash | X / Shift | B | X / B |
+| Pause | Enter / P | START or II | Start |
+
+Turn your phone sideways and tap **FULL** for the best view.
+
+## What's in it
+
+- **4 worlds, 9 stages:** Frostbyte Workshop (snowy toy factory), Neon Mall '93 (vaporwave mall),
+  Midnight Rooftops (synthwave city in the rain), The Cybergrid (wireframe VR), then a boss fight
+  against **KRAMPUS.EXE**, a haunted CRT monitor with horns.
+- **Chips that change how you play:** Rocket Boots (double jump) after World 1, Turbo Chip (dash) after
+  World 2. High-up tapes in early stages need them, so old stages are worth replaying.
+- **24 hidden mixtapes**, 3 per stage, plus best times and S/A/B/C ranks per stage.
+- Gift blocks, springs, checkpoint trees, stomp combos, walkers, flyers, turrets.
+- Chiptune soundtrack per world (WebAudio pulse/triangle/noise channels).
+- Optional CRT filter with scanlines, bloom and the odd glitch.
+
+## Files
+
+- `index.html` – page shell and touch controls
+- `js/util.js` – pixel font, sprite builder, seeded random
+- `js/audio.js` – chiptune sequencer and sound effects
+- `js/input.js` – keyboard, touch and gamepad
+- `js/art.js` – themes, tiles, parallax backdrops, sprites
+- `js/levels.js` – level chunks and stage list
+- `js/entities.js` – player, enemies, pickups, boss
+- `js/game.js` – game states, rendering, saving
