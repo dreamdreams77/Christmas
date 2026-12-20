@@ -17,7 +17,7 @@ const CHARS = [
   { id: 'dot', name: 'DOT', desc: 'FLOATY, HIGH JUMP', speed: 1.85, jump: -6.0, grav: 0.27, unlock: () => tapeCount() >= 12, how: 'FIND 12 MIXTAPES' }
 ];
 function hero() { const c = CHARS.find(c => c.id === (G.save && G.save.char)) || CHARS[0]; return Object.assign({ spr: Art.chars[c.id] }, c); }
-function tapeCount() { return Object.values(G.save.tapes).reduce((a, t) => a + t.filter(Boolean).length, 0); }
+function tapeCount() { return Object.entries(G.save.tapes).filter(([k]) => k[0] !== 'D').map(e => e[1]).reduce((a, t) => a + t.filter(Boolean).length, 0); }
 
 const TROPHIES = [
   { id: 'first', name: 'FIRST STEPS', desc: 'CLEAR STAGE 1-1' },
@@ -221,7 +221,7 @@ const G = {
     if (r.deaths === 0 && r.time <= par && tapes === 3) rank = 'S';
     if (st.boss) rank = r.deaths === 0 ? 'S' : r.deaths <= 2 ? 'A' : 'B';
     const s = this.save, prevT = s.tapes[id] || [false, false, false];
-    s.tapes[id] = prevT.map((v, i) => v || r.tapes[i]);
+    if (!st.daily) s.tapes[id] = prevT.map((v, i) => v || r.tapes[i]);
     const newBest = !s.best[id] || r.time < s.best[id];
     if (newBest) {
       s.best[id] = r.time;
@@ -230,7 +230,8 @@ const G = {
     const order = 'CBAS';
     if (!s.ranks[id] || order.indexOf(rank) > order.indexOf(s.ranks[id])) s.ranks[id] = rank;
     const before = s.cleared;
-    if (r.index >= MAIN_STAGES) s.secret = Math.max(s.secret || 0, r.index - MAIN_STAGES + 1);
+    if (st.daily) { /* daily runs only keep a best time and rank */ }
+    else if (r.index >= MAIN_STAGES) s.secret = Math.max(s.secret || 0, r.index - MAIN_STAGES + 1);
     else s.cleared = Math.max(s.cleared, r.index + 1);
     s.wallet = (s.wallet || 0) + r.bits;
     if (s.midnight) this.award('midnight');
@@ -789,7 +790,7 @@ function drawHUD() {
   ctx.drawImage(Art.bit[0], bx, 3);
   Text.draw(ctx, 'x' + pad(r.bits, 3), bx + 10, 4, '#ffd84a');
   for (let i = 0; i < 3; i++) ctx.drawImage(r.tapes[i] ? Art.tape : Art.tapeEmpty, bx + 32 + i * 14, 3);
-  Text.draw(ctx, G.level.stage.id === 'XX' ? 'BOSS' : G.level.stage.id, bx + 78, 4, th.hud);
+  Text.draw(ctx, G.level.stage.id === 'XX' ? 'BOSS' : G.level.stage.daily ? 'DAILY' : G.level.stage.id, bx + 78, 4, th.hud);
   Text.draw(ctx, fmtTime(r.time), 272, 4, '#ffffff', 1, 'r');
   if (!Input.isTouch) Text.draw(ctx, 'P PAUSE', 316, 4, '#6a6290', 1, 'r');
   if (Input.isTouch) { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(286, 2, 30, 9); Text.draw(ctx, 'II', 301, 4, '#fff', 1, 'c'); }
@@ -814,7 +815,7 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(8,4,20,.7)'; ctx.fillRect(0, 62, VW, 54);
     ctx.fillStyle = th.accent; ctx.fillRect(0, 62, VW, 1); ctx.fillRect(0, 115, VW, 1);
     const st = G.level.stage;
-    Text.draw(ctx, st.boss ? 'FINAL STAGE' : 'WORLD ' + st.id, 160, 68, th.hud, 1, 'c');
+    Text.draw(ctx, st.boss ? 'FINAL STAGE' : st.daily ? 'DAILY RUN - ' + st.label : 'WORLD ' + st.id, 160, 68, th.hud, 1, 'c');
     Text.draw(ctx, th.name, 160, 78, '#ffffff', 2, 'c');
     Text.draw(ctx, th.tag, 160, 94, '#b8b0e0', 1, 'c');
     if (!st.boss) Text.draw(ctx, 'S RANK: UNDER ' + fmtTime(G.level.w * 26).split('.')[0] + ', NO RETRIES, ALL 3 TAPES', 160, 105, '#ffd84a', 1, 'c');
@@ -919,7 +920,7 @@ function drawStory() {
 }
 
 // ---------------------------------------------------------------- overworld map
-const NODES = [[30, 112], [64, 96], [98, 78], [132, 60], [168, 80], [202, 98], [238, 82], [264, 58], [292, 46], [36, 44], [70, 30]];
+const NODES = [[30, 112], [64, 96], [98, 78], [132, 60], [168, 80], [202, 98], [238, 82], [264, 58], [292, 46], [36, 44], [70, 30], [286, 112]];
 let worldMapCanvas = null;
 function buildWorldMap() {
   const [c, x] = makeCanvas(VW, VH), R = RNG(4242);
@@ -969,13 +970,21 @@ function drawMap() {
     ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(54, 38, 22, 9, 0, 0, 7); ctx.fill();
     Text.draw(ctx, '?', 54, 36, '#ffffff', 1, 'c');
   }
+  // arcade island for the Daily Run
+  if (stageOpen(MAIN_STAGES + 2)) {
+    ctx.fillStyle = '#0a0620'; ctx.beginPath(); ctx.ellipse(290, 116, 22, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5a2a8a'; ctx.beginPath(); ctx.ellipse(290, 114, 20, 8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1a1030'; ctx.fillRect(296, 98, 10, 16); ctx.fillStyle = '#ff3d8b'; ctx.fillRect(297, 99, 8, 3);
+    ctx.fillStyle = G.frame % 20 < 10 ? '#5ef0ff' : '#46f0e0'; ctx.fillRect(298, 103, 6, 4); ctx.fillStyle = '#ffd84a'; ctx.fillRect(298, 109, 2, 2);
+    Text.draw(ctx, 'DAILY', 290, 124, '#ff9be0', 1, 'c');
+  }
   // paths
   const dot = (ax, ay, bx, by, col) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 5); for (let k = 1; k < n; k++) { ctx.fillStyle = col; ctx.fillRect(Math.round(ax + (bx - ax) * k / n) - 1, Math.round(ay + (by - ay) * k / n) - 1, 2, 2); } };
   for (let i = 0; i < MAIN_STAGES - 1; i++) { const [ax, ay] = NODES[i], [bx, by] = NODES[i + 1]; dot(ax, ay, bx, by, stageDone(i) ? '#ffd84a' : 'rgba(255,255,255,.35)'); }
   if (secretOpen) { dot(64, 96, 36, 44, '#9bbc0f'); dot(36, 44, 70, 30, stageDone(MAIN_STAGES) ? '#ffd84a' : 'rgba(255,255,255,.35)'); }
   // nodes
   for (let i = 0; i < STAGES.length; i++) {
-    if (i >= MAIN_STAGES && !secretOpen) continue;
+    if (STAGES[i].daily ? !stageOpen(i) : (i >= MAIN_STAGES && !secretOpen)) continue;
     const [x, y] = NODES[i], open = stageOpen(i), col = THEMES[STAGES[i].theme].accent;
     ctx.fillStyle = '#1a1030'; ctx.fillRect(x - 6, y - 5, 12, 10);
     ctx.fillStyle = open ? col : '#3a2a5a'; ctx.fillRect(x - 5, y - 4, 10, 8);
@@ -1007,18 +1016,19 @@ function drawMap() {
   ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(256, 3, 60, 10); Text.draw(ctx, 'OPTIONS', 286, 5, '#fff', 1, 'c');
 
   // bottom info panel
-  const st = STAGES[G.sel], th = THEMES[st.theme];
+  const st = STAGES[G.sel].daily ? dailyStage() : STAGES[G.sel], th = THEMES[st.theme];
   ctx.fillStyle = 'rgba(8,4,20,.85)'; ctx.fillRect(0, 132, VW, 48);
   ctx.fillStyle = th.accent; ctx.fillRect(0, 132, VW, 1);
   Text.draw(ctx, '<', 10, 150, G.sel > 0 ? '#ffffff' : '#4a4270', 2, 'c');
   Text.draw(ctx, '>', 310, 150, G.sel < lastOpen() ? '#ffffff' : '#4a4270', 2, 'c');
-  Text.draw(ctx, (st.boss ? 'FINAL STAGE' : 'WORLD ' + st.id) + ' - ' + th.name, 24, 137, th.hud);
+  Text.draw(ctx, (st.boss ? 'FINAL STAGE' : st.daily ? 'DAILY RUN ' + st.label : 'WORLD ' + st.id) + ' - ' + th.name, 24, 137, th.hud);
   const tp = G.save.tapes[st.id] || [false, false, false];
-  if (!st.boss) for (let i = 0; i < 3; i++) ctx.drawImage(tp[i] ? Art.tape : Art.tapeEmpty, 24 + i * 14, 147);
+  if (!st.boss && !st.daily) for (let i = 0; i < 3; i++) ctx.drawImage(tp[i] ? Art.tape : Art.tapeEmpty, 24 + i * 14, 147);
   const best = G.save.best[st.id], rank = G.save.ranks[st.id];
-  Text.draw(ctx, 'BEST ' + (best ? fmtTime(best) : '--:--') + '   RANK ' + (rank || '-'), st.boss ? 24 : 70, 149, '#ffffff');
+  Text.draw(ctx, (st.daily ? 'TODAY\'S BEST ' : 'BEST ') + (best ? fmtTime(best) : '--:--') + '   RANK ' + (rank || '-'), st.boss || st.daily ? 24 : 70, 149, '#ffffff');
   Text.draw(ctx, h.name + ' (DOWN TO SWAP)', 24, 161, '#8a82b0');
-  if (tapeCount() < SECRET_TAPES && G.sel >= MAIN_STAGES - 1) Text.draw(ctx, 'FIND ' + SECRET_TAPES + ' MIXTAPES FOR A SECRET...', 24, 170, '#8bac0f');
+  if (st.daily) Text.draw(ctx, 'A NEW LAYOUT AND WORLD EVERY DAY', 24, 170, '#ff9be0');
+  else if (tapeCount() < SECRET_TAPES && G.sel >= MAIN_STAGES - 1) Text.draw(ctx, 'FIND ' + SECRET_TAPES + ' MIXTAPES FOR A SECRET...', 24, 170, '#8bac0f');
   else Text.draw(ctx, (Input.isTouch ? 'B' : 'X') + ': SHOP   UP: SLEIGH RIDE', 24, 170, '#6a6290');
   ctx.fillStyle = th.accent; ctx.globalAlpha = 0.35 + Math.sin(G.frame * 0.1) * 0.15; ctx.fillRect(232, 146, 58, 22); ctx.globalAlpha = 1;
   Text.draw(ctx, 'PLAY', 261, 152, '#ffffff', 2, 'c');

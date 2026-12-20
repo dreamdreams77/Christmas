@@ -95,21 +95,32 @@ const STAGES = [
   { id: '4-2', theme: 3, seed: 402, diff: [3, 2, 3, 3, 2, 3, 3, 2, 3] },
   { id: 'XX', theme: 4, seed: 999, boss: true },
   { id: 'S-1', theme: 5, seed: 501, diff: [2, 2, 3, 2, 3, 2, 3] },
-  { id: 'S-2', theme: 5, seed: 502, guardian: true, diff: [3, 2, 3, 3, 2, 3, 3, 2] }
+  { id: 'S-2', theme: 5, seed: 502, guardian: true, diff: [3, 2, 3, 3, 2, 3, 3, 2] },
+  { id: 'DAY', theme: 0, seed: 0, daily: true }
 ];
+// The Daily Run: a fresh layout (and world) every calendar day, the same for everyone that day.
+function dayNumber() { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); }
+function dailyStage() {
+  const n = dayNumber(), R = RNG(n * 7919 + 13), d = new Date();
+  const diff = []; for (let i = 0; i < 8; i++) diff.push(R() < 0.3 ? 1 : R() < 0.65 ? 2 : 3);
+  const ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  return { id: 'D' + ymd, theme: n % 4, seed: 90000 + n, diff, daily: true,
+    label: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()] + ' ' + d.getDate() };
+}
 const MAIN_STAGES = 9, SECRET_TAPES = 18, TOTAL_TAPES = 30;
 // Which stages can be picked on the map: the main path unlocks in order; the secret Pocket Zone needs 18 mixtapes.
 function stageOpen(i) {
   const s = G.save;
+  if (STAGES[i].daily) return s.cleared >= 2;
   if (i < MAIN_STAGES) return i <= s.cleared;
   if (tapeCount() < SECRET_TAPES) return false;
   return i === MAIN_STAGES || (s.secret || 0) >= i - MAIN_STAGES;
 }
-function stageDone(i) { return i < MAIN_STAGES ? G.save.cleared > i : (G.save.secret || 0) > i - MAIN_STAGES; }
+function stageDone(i) { if (STAGES[i].daily) return false; return i < MAIN_STAGES ? G.save.cleared > i : (G.save.secret || 0) > i - MAIN_STAGES; }
 function lastOpen() { let m = 0; for (let i = 0; i < STAGES.length; i++) if (stageOpen(i)) m = i; return m; }
 
 function buildStage(index) {
-  const st = STAGES[index], R = RNG(st.seed);
+  const st = STAGES[index].daily ? dailyStage() : STAGES[index], R = RNG(st.seed);
   let parts;
   if (st.boss) parts = [CHUNKS.boss.rows];
   else {
