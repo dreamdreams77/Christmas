@@ -229,7 +229,7 @@ function optionsMenu(back) {
     { label: () => 'SOUND FX: ' + onoff(s.sfx), act: () => { s.sfx = !s.sfx; Sound.setOpt('sfx', s.sfx); G.writeSave(); } },
     { label: () => (G.eraseArm ? 'SURE? PICK AGAIN' : 'ERASE SAVE'), act: () => {
       if (!G.eraseArm) { G.eraseArm = true; return; }
-      localStorage.removeItem(SAVE_KEY); G.loadSave(); G.eraseArm = false; G.sel = 0; } },
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } G.loadSave(); G.eraseArm = false; G.sel = 0; } },
     { label: 'BACK', act: () => { G.eraseArm = false; back(); } }
   ], 70);
 }
