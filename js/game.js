@@ -583,7 +583,7 @@ function updatePlay() {
   }
   G.enemies = G.enemies.filter(e => !e.dead);
 
-  for (const b of G.bullets) { b.update(G); if (!b.dead && overlap(p, b)) { b.dead = true; G.hurt(); } }
+  for (const b of G.bullets) { b.update(G); if (!b.dead && !b.harmless && overlap(p, b)) { if (!(b instanceof Laser)) b.dead = true; G.hurt(); } }
   G.bullets = G.bullets.filter(b => !b.dead);
 
   G.updateCrumbles();

@@ -246,6 +246,46 @@ class Hopper {
     ctx.drawImage(this.face > 0 ? s.r : s.l, Math.round(this.x + 6 - w / 2 - cx), Math.round(this.y + 10 - h - cy), w, h);
   }
 }
+// falling "error" pop-up window (final boss, phase 2)
+class Popup {
+  constructor(x, y) { this.x = x - 14; this.y = y; this.w = 28; this.h = 16; this.vy = 0.8; this.t = 0; }
+  update(G) {
+    this.t++; this.vy = Math.min(this.vy + 0.05, 2.6); this.y += this.vy;
+    if (this.y + this.h >= 160) { this.dead = true; G.burst(this.x + 14, 156, '#c0c0c0', 12); G.sfx('bump'); G.shake(2); }
+  }
+  draw(ctx, G, cx, cy) {
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
+    ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 2, 28, 16);
+    ctx.fillStyle = '#c0c0c0'; ctx.fillRect(x, y, 28, 16);
+    ctx.fillStyle = '#fff'; ctx.fillRect(x, y, 28, 1); ctx.fillRect(x, y, 1, 16);
+    ctx.fillStyle = '#000080'; ctx.fillRect(x + 2, y + 2, 24, 4);
+    ctx.fillStyle = '#c0c0c0'; ctx.fillRect(x + 22, y + 2, 3, 3);
+    ctx.fillStyle = '#ff0000'; ctx.fillRect(x + 3, y + 8, 5, 5);
+    ctx.fillStyle = '#fff'; ctx.fillRect(x + 4, y + 9, 1, 1); ctx.fillRect(x + 6, y + 11, 1, 1); ctx.fillRect(x + 5, y + 10, 1, 1);
+    ctx.fillStyle = '#000'; ctx.fillRect(x + 10, y + 9, 14, 1); ctx.fillRect(x + 10, y + 12, 10, 1);
+  }
+}
+// floor-level laser sweep (final boss, phase 3): a warning line, then a beam you must jump over
+class Laser {
+  constructor() { this.x = 16; this.y = 151; this.w = 480; this.h = 7; this.t = 0; this.harmless = true; }
+  update(G) {
+    this.t++;
+    this.harmless = this.t < 50;
+    if (this.t === 50) { G.sfx('boom'); G.shake(4); }
+    if (this.t > 80) this.dead = true;
+  }
+  draw(ctx, G, cx, cy) {
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
+    if (this.harmless) {
+      if ((this.t >> 2) % 2) { ctx.fillStyle = 'rgba(255,61,90,.6)'; ctx.fillRect(x, y + 3, this.w, 1); }
+      if (this.t % 20 < 10) Text.draw(ctx, 'JUMP!', 160, y - 30, '#ffd84a', 2, 'c');
+    } else {
+      ctx.fillStyle = 'rgba(255,61,90,.35)'; ctx.fillRect(x, y - 2, this.w, this.h + 4);
+      ctx.fillStyle = '#ff3d5a'; ctx.fillRect(x, y, this.w, this.h);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y + 3, this.w, 2);
+    }
+  }
+}
 class Bullet {
   constructor(x, y, vx, vy) { this.x = x - 2; this.y = y - 2; this.w = 4; this.h = 4; this.vx = vx; this.vy = vy; this.life = 260; }
   update(G) {
@@ -439,9 +479,18 @@ class Boss {
           for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * 0.28; G.bullets.push(new Bullet(ox, oy, Math.cos(b) * 1.8, Math.sin(b) * 1.8)); }
           G.sfx('shoot');
         }
-        if (this.t > (fast ? 200 : 260)) this.set('aim');
+        if (this.hp <= 5 && this.t % 75 === 30) { // phase 2: error windows rain down
+          const px = clamp(p.x + (Math.random() - 0.5) * 120, 24, 460);
+          G.bullets.push(new Popup(px, -20)); G.sfx('menu');
+        }
+        if (this.t > (fast ? 200 : 260)) this.set(this.hp <= 2 && this.lasers < 2 ? 'charge' : 'aim');
         break;
       }
+      case 'charge': // phase 3: floor laser sweep
+        this.x = lerp(this.x, 236, 0.05); this.y = lerp(this.y, this.home - 6, 0.05);
+        if (this.t === 1) { G.bullets.push(new Laser()); this.lasers = (this.lasers || 0) + 1; }
+        if (this.t > 110) this.set('float');
+        break;
       case 'aim':
         this.x = lerp(this.x, clamp(p.x - this.w / 2, 20, 452), 0.06);
         if (this.t > 45) this.set('dive');
@@ -459,7 +508,7 @@ class Boss {
         break;
       case 'rise':
         this.y = lerp(this.y, this.home, 0.06);
-        if (Math.abs(this.y - this.home) < 1) this.set('float');
+        if (Math.abs(this.y - this.home) < 1) { this.lasers = 0; this.set('float'); }
         break;
       case 'dying':
         if (this.t % 6 === 0) { G.burst(this.x + Math.random() * this.w, this.y + Math.random() * this.h, ['#ff3d5a', '#ffd84a', '#fff'][this.t % 3], 10); G.sfx('boom'); G.shake(3); }

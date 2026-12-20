@@ -33,7 +33,8 @@ Turn your phone sideways and tap **FULL** for the best view.
 
 - **4 worlds, 9 stages:** Frostbyte Workshop (snowy toy factory), Neon Mall '93 (vaporwave mall),
   Midnight Rooftops (synthwave city in the rain), The Cybergrid (wireframe VR), then a boss fight
-  against **KRAMPUS.EXE**, a haunted CRT monitor with horns. Worlds 1 to 3 end with a crowned guardian
+  against **KRAMPUS.EXE**, a haunted CRT monitor with horns and three phases: bullet spreads and dives,
+  then falling error pop-ups, then a floor laser you have to jump. Worlds 1 to 3 end with a crowned guardian
   (Tin Titan, Cart King, Neon Gargoyle) that guards the exit gift.
 - **Chips that change how you play:** Rocket Boots (double jump) after World 1, Turbo Chip (dash) after
   World 2. High-up tapes in early stages need them, so old stages are worth replaying.
