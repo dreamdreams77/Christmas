@@ -10,7 +10,8 @@ Every sprite, tile, backdrop, song and sound effect is generated in code.
 
 | | |
 |---|---|
-| ![Title screen](screenshots/title.png) | ![Neon Mall with the CRT filter](screenshots/mall.png) |
+| ![Title screen](screenshots/title.png) | ![World map](screenshots/worldmap.png) |
+| ![Neon Mall with the CRT filter](screenshots/mall.png) | |
 | ![Tin Titan guardian](screenshots/guardian.png) | ![The Cybergrid](screenshots/cybergrid.png) |
 | ![KRAMPUS.EXE says hello](screenshots/boss.png) | ![The secret Pocket Zone](screenshots/pocket.png) |
 
@@ -31,6 +32,7 @@ Turn your phone sideways and tap **FULL** for the best view.
 
 ## What's in it
 
+- **Overworld map:** islands for each world, with Pip walking the paths between stages.
 - **4 worlds, 9 stages:** Frostbyte Workshop (snowy toy factory), Neon Mall '93 (vaporwave mall),
   Midnight Rooftops (synthwave city in the rain), The Cybergrid (wireframe VR), then a boss fight
   against **KRAMPUS.EXE**, a haunted CRT monitor with horns and three phases: bullet spreads and dives,

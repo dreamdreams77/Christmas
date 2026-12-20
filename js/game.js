@@ -374,7 +374,7 @@ function goStory() { G.state = 'story'; G.storyT = 0; Sound.play('map'); }
 function goMap() {
   G.state = 'map'; Sound.play('map'); G.texts = []; G.checkTrophies();
   if (!stageOpen(G.sel)) G.sel = lastOpen();
-  G.initWeather(STAGES[G.sel].theme);
+  G.initWeather(0); G.mapPos = null;
 }
 function openPause() {
   G.state = 'pause'; G.sfx('pause'); if (G.level) Sound.play(THEMES[G.level.theme].song);
@@ -522,20 +522,24 @@ function updateMap(taps) {
   if (P.right) moved = 1; if (P.left) moved = -1;
   let go = P.jump, opt = P.start, shop = P.dash, ride = P.up, swap = P.down;
   for (const t of taps) {
-    if (t.y > 150 && t.x < 60) moved = -1;
-    else if (t.y > 150 && t.x > 260) moved = 1;
-    else if (t.y > 150 && t.x > 110 && t.x < 210) go = true;
+    if (t.y > 132 && t.x < 20) moved = -1;
+    else if (t.y > 132 && t.x > 296) moved = 1;
+    else if (t.y > 140 && t.x > 228 && t.x < 294) go = true;
+    else if (t.y > 155 && t.x < 140) swap = true;
     else if (t.y < 18 && t.x > 250) opt = true;
     else if (t.y < 18 && t.x > 188) shop = true;
     else if (t.y < 18 && t.x > 140) ride = true;
-    else if (t.y > 26 && t.y < 100 && t.x > 236 && t.x < 290) swap = true;
-    else if (t.y > 112 && t.y < 140) { const i = Math.round((t.x - 20) / 28); if (i >= 0 && i < STAGES.length && stageOpen(i)) { if (i === G.sel) go = true; else { G.sel = i; G.sfx('menu'); G.initWeather(STAGES[i].theme); } } }
+    else if (t.y > 16 && t.y < 132) {
+      let bi = -1, bd = 14;
+      NODES.forEach(([nx, ny], i) => { const d = Math.hypot(t.x - nx, t.y - ny); if (d < bd && stageOpen(i)) { bd = d; bi = i; } });
+      if (bi >= 0) { if (bi === G.sel) go = true; else { G.sel = bi; G.sfx('menu'); } }
+    }
   }
   if (moved) {
     let n = G.sel + moved;
     while (n >= 0 && n < STAGES.length && !stageOpen(n)) n += moved;
     if (n < 0 || n >= STAGES.length) n = G.sel;
-    if (n !== G.sel) { G.sel = n; G.sfx('menu'); G.initWeather(STAGES[n].theme); }
+    if (n !== G.sel) { G.sel = n; G.sfx('menu'); }
     else G.sfx('bump');
   }
   G.titleX += 0.5; G.updateWeather();
@@ -914,17 +918,87 @@ function drawStory() {
   if (G.storyT > 30 && G.frame % 60 < 40) Text.draw(ctx, 'PRESS A', 160, 160, '#ff3d8b', 1, 'c');
 }
 
+// ---------------------------------------------------------------- overworld map
+const NODES = [[30, 112], [64, 96], [98, 78], [132, 60], [168, 80], [202, 98], [238, 82], [264, 58], [292, 46], [36, 44], [70, 30]];
+let worldMapCanvas = null;
+function buildWorldMap() {
+  const [c, x] = makeCanvas(VW, VH), R = RNG(4242);
+  x.fillStyle = '#16245e'; x.fillRect(0, 0, VW, VH);
+  for (let i = 0; i < 120; i++) { x.fillStyle = 'rgba(120,160,255,.18)'; x.fillRect(R.int(0, VW), R.int(16, 132), R.int(3, 7), 1); }
+  const blob = (cx, cy, rx, ry, fill, edge) => {
+    x.fillStyle = edge; x.beginPath(); x.ellipse(cx, cy + 3, rx + 2, ry + 2, 0, 0, 7); x.fill();
+    x.fillStyle = fill; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 7); x.fill();
+  };
+  // frost island
+  blob(48, 104, 40, 22, '#e8f0ff', '#8aa8d8');
+  for (let i = 0; i < 9; i++) { const px = 18 + i * 7 + R.int(0, 3), py = 100 + R.int(-6, 10); x.fillStyle = '#1f5a3a'; x.beginPath(); x.moveTo(px, py - 8); x.lineTo(px - 4, py); x.lineTo(px + 4, py); x.fill(); x.fillStyle = '#fff'; x.fillRect(px - 1, py - 8, 2, 2); }
+  // mall island
+  blob(114, 70, 32, 20, '#f7b6d2', '#a8508a');
+  x.fillStyle = '#46f0e0'; x.fillRect(102, 58, 22, 10); x.fillStyle = '#7a4aa8'; x.fillRect(104, 61, 4, 7); x.fillRect(112, 61, 4, 7); x.fillRect(120, 61, 2, 7);
+  x.fillStyle = '#ff6fae'; x.fillRect(100, 56, 26, 2);
+  x.strokeStyle = '#2a1446'; x.lineWidth = 2; x.beginPath(); x.moveTo(138, 74); x.lineTo(139, 62); x.stroke(); x.lineWidth = 1;
+  for (let a = 0; a < 5; a++) { x.beginPath(); x.moveTo(139, 62); x.lineTo(139 + Math.cos(a * 1.25 + 3.4) * 7, 62 + Math.sin(a * 1.25 + 3.4) * 4 + 2); x.stroke(); }
+  // rooftop island
+  blob(186, 92, 34, 20, '#3a2160', '#1a0830');
+  for (let i = 0; i < 8; i++) { const bh = R.int(8, 18), bx = 160 + i * 7; x.fillStyle = '#1a0830'; x.fillRect(bx, 96 - bh, 6, bh); for (let w = 0; w < 4; w++) { x.fillStyle = R() < 0.5 ? '#ffd36b' : '#6bf0ff'; x.fillRect(bx + 1 + (w % 2) * 3, 98 - bh + Math.floor(w / 2) * 4, 1, 2); } }
+  // cyber island
+  blob(252, 70, 30, 20, '#02140e', '#00ff9c');
+  x.strokeStyle = 'rgba(0,255,156,.5)';
+  for (let i = -4; i <= 4; i++) { x.beginPath(); x.moveTo(252 + i * 7, 54); x.lineTo(252 + i * 7, 86); x.stroke(); }
+  for (let j = 0; j < 4; j++) { x.beginPath(); x.moveTo(224, 58 + j * 8); x.lineTo(280, 58 + j * 8); x.stroke(); }
+  // boss rock with a horned monitor
+  blob(294, 40, 18, 14, '#3a0010', '#ff3d5a');
+  x.fillStyle = '#d8cfb0'; x.fillRect(287, 24, 14, 11); x.fillStyle = '#10061a'; x.fillRect(289, 26, 10, 7);
+  x.fillStyle = '#ff3d5a'; x.fillRect(290, 28, 2, 1); x.fillRect(296, 28, 2, 1);
+  x.fillStyle = '#3a2018'; x.fillRect(285, 20, 2, 5); x.fillRect(301, 20, 2, 5);
+  return c;
+}
+function stageName(i) { const st = STAGES[i]; return st.boss ? 'FINAL STAGE' : st.id; }
 function drawMap() {
-  const st = STAGES[G.sel], th = THEMES[st.theme];
-  drawBG(st.theme, G.titleX * 2, 12);
-  const T = Art.tiles[st.theme];
-  for (let x = -(Math.floor(G.titleX * 2) % 16); x < VW; x += 16) ctx.drawImage(T.top[(x >> 4) & 3], x, 164);
+  if (!worldMapCanvas) worldMapCanvas = buildWorldMap();
+  ctx.drawImage(worldMapCanvas, 0, 0);
+  // animated wave glints
+  for (let i = 0; i < 14; i++) { const wx = (i * 53 + G.frame * 0.3) % VW, wy = 22 + (i * 37) % 110; ctx.fillStyle = 'rgba(200,220,255,' + (0.2 + 0.2 * Math.sin(G.frame * 0.05 + i)) + ')'; ctx.fillRect(Math.round(wx), wy, 4, 1); }
+  const secretOpen = stageOpen(MAIN_STAGES);
+  // secret island appears once it can be reached
+  if (secretOpen) {
+    ctx.fillStyle = '#306230'; ctx.beginPath(); ctx.ellipse(54, 40, 30, 14, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#9bbc0f'; ctx.beginPath(); ctx.ellipse(54, 38, 28, 12, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#306230'; ctx.fillRect(50, 28, 2, 8); ctx.fillRect(46, 26, 10, 3);
+  } else if (tapeCount() >= 6) {
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(54, 38, 22, 9, 0, 0, 7); ctx.fill();
+    Text.draw(ctx, '?', 54, 36, '#ffffff', 1, 'c');
+  }
+  // paths
+  const dot = (ax, ay, bx, by, col) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 5); for (let k = 1; k < n; k++) { ctx.fillStyle = col; ctx.fillRect(Math.round(ax + (bx - ax) * k / n) - 1, Math.round(ay + (by - ay) * k / n) - 1, 2, 2); } };
+  for (let i = 0; i < MAIN_STAGES - 1; i++) { const [ax, ay] = NODES[i], [bx, by] = NODES[i + 1]; dot(ax, ay, bx, by, stageDone(i) ? '#ffd84a' : 'rgba(255,255,255,.35)'); }
+  if (secretOpen) { dot(64, 96, 36, 44, '#9bbc0f'); dot(36, 44, 70, 30, stageDone(MAIN_STAGES) ? '#ffd84a' : 'rgba(255,255,255,.35)'); }
+  // nodes
+  for (let i = 0; i < STAGES.length; i++) {
+    if (i >= MAIN_STAGES && !secretOpen) continue;
+    const [x, y] = NODES[i], open = stageOpen(i), col = THEMES[STAGES[i].theme].accent;
+    ctx.fillStyle = '#1a1030'; ctx.fillRect(x - 6, y - 5, 12, 10);
+    ctx.fillStyle = open ? col : '#3a2a5a'; ctx.fillRect(x - 5, y - 4, 10, 8);
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(x - 5, y - 4, 10, 1);
+    if (stageDone(i)) { ctx.fillStyle = '#ffd84a'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - 2, y - 2, 2, 1); }
+    else if (!open) { ctx.fillStyle = '#6a6290'; ctx.fillRect(x - 2, y - 1, 4, 3); ctx.fillRect(x - 1, y - 3, 2, 2); }
+  }
+  // Pip walks between nodes
+  const [tx, ty] = NODES[G.sel];
+  if (!G.mapPos) G.mapPos = { x: tx, y: ty };
+  G.mapPos.x = lerp(G.mapPos.x, tx, 0.18); G.mapPos.y = lerp(G.mapPos.y, ty, 0.18);
+  const walking = Math.abs(G.mapPos.x - tx) + Math.abs(G.mapPos.y - ty) > 1;
+  const h = hero(), spr = walking ? h.spr['run' + (Math.floor(G.frame / 5) % 4)] : h.spr.idle;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(Math.round(G.mapPos.x) - 4, Math.round(G.mapPos.y) + 3, 8, 2);
+  ctx.drawImage(tx < G.mapPos.x - 0.5 ? spr.l : spr.r, Math.round(G.mapPos.x) - 6, Math.round(G.mapPos.y) - 12 + (walking ? 0 : Math.round(Math.sin(G.frame * 0.15))));
   G.drawWeather(ctx);
-  ctx.fillStyle = 'rgba(8,4,20,.6)'; ctx.fillRect(0, 0, VW, 16);
-  Text.draw(ctx, 'STAGE SELECT', 6, 5, '#ffffff');
-  const total = Object.values(G.save.tapes).reduce((a, t) => a + t.filter(Boolean).length, 0);
-  ctx.drawImage(Art.tape, 62, 4); Text.draw(ctx, total + '/' + (tapeCount() >= SECRET_TAPES ? TOTAL_TAPES : 24), 78, 5, '#ff9be0');
-  ctx.drawImage(Art.bit[0], 108, 4); Text.draw(ctx, String(G.save.wallet || 0), 118, 5, '#ffd84a');
+
+  // top bar
+  ctx.fillStyle = 'rgba(8,4,20,.75)'; ctx.fillRect(0, 0, VW, 16);
+  Text.draw(ctx, 'WORLD MAP', 6, 5, '#ffffff');
+  const total = tapeCount();
+  ctx.drawImage(Art.tape, 52, 4); Text.draw(ctx, total + '/' + (tapeCount() >= SECRET_TAPES ? TOTAL_TAPES : 24), 68, 5, '#ff9be0');
+  ctx.drawImage(Art.bit[0], 100, 4); Text.draw(ctx, String(G.save.wallet || 0), 110, 5, '#ffd84a');
   const ru = bonusUnlocked();
   ctx.fillStyle = ru ? 'rgba(94,240,255,.25)' : 'rgba(255,255,255,.06)'; ctx.fillRect(142, 3, 44, 10);
   Text.draw(ctx, ru ? 'SLEIGH' : 'LOCKED', 164, 5, ru ? '#9fe3ff' : '#6a6290', 1, 'c');
@@ -932,45 +1006,22 @@ function drawMap() {
   ctx.fillStyle = 'rgba(255,216,74,.25)'; ctx.fillRect(190, 3, 60, 10); Text.draw(ctx, 'TOY SHOP', 220, 5, '#ffd84a', 1, 'c');
   ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(256, 3, 60, 10); Text.draw(ctx, 'OPTIONS', 286, 5, '#fff', 1, 'c');
 
-  panel(40, 26, 240, 74, th.accent);
-  Text.draw(ctx, st.boss ? 'FINAL STAGE' : 'WORLD ' + st.id, 160, 32, th.hud, 1, 'c');
-  Text.draw(ctx, th.name, 160, 42, '#ffffff', 2, 'c');
-  Text.draw(ctx, th.tag, 160, 56, '#b8b0e0', 1, 'c');
+  // bottom info panel
+  const st = STAGES[G.sel], th = THEMES[st.theme];
+  ctx.fillStyle = 'rgba(8,4,20,.85)'; ctx.fillRect(0, 132, VW, 48);
+  ctx.fillStyle = th.accent; ctx.fillRect(0, 132, VW, 1);
+  Text.draw(ctx, '<', 10, 150, G.sel > 0 ? '#ffffff' : '#4a4270', 2, 'c');
+  Text.draw(ctx, '>', 310, 150, G.sel < lastOpen() ? '#ffffff' : '#4a4270', 2, 'c');
+  Text.draw(ctx, (st.boss ? 'FINAL STAGE' : 'WORLD ' + st.id) + ' - ' + th.name, 24, 137, th.hud);
   const tp = G.save.tapes[st.id] || [false, false, false];
-  if (!st.boss) for (let i = 0; i < 3; i++) ctx.drawImage(tp[i] ? Art.tape : Art.tapeEmpty, 139 + i * 14, 68);
-  else Text.draw(ctx, 'STOMP THE MONITOR WHEN IT CRASHES DOWN', 160, 70, '#ff9be0', 1, 'c');
-  { const h = hero(); ctx.drawImage(h.spr.idle.r, 250, 40 + Math.round(Math.sin(G.frame * 0.1))); Text.draw(ctx, h.name, 256, 58, '#ffd84a', 1, 'c'); Text.draw(ctx, CHARS.length > 1 ? 'V SWAP' : '', 256, 66, '#8a82b0', 1, 'c'); }
+  if (!st.boss) for (let i = 0; i < 3; i++) ctx.drawImage(tp[i] ? Art.tape : Art.tapeEmpty, 24 + i * 14, 147);
   const best = G.save.best[st.id], rank = G.save.ranks[st.id];
-  Text.draw(ctx, 'BEST ' + (best ? fmtTime(best) : '--:--'), 120, 84, '#ffffff', 1, 'c');
-  Text.draw(ctx, 'RANK ' + (rank || '-'), 200, 84, rank === 'S' ? '#ffd84a' : '#ffffff', 1, 'c');
-
-  // node path
-  ctx.fillStyle = 'rgba(8,4,20,.55)'; ctx.fillRect(6, 112, 308, 30);
-  for (let i = 0; i < STAGES.length; i++) {
-    const x = 20 + i * 28, y = 126, locked = !stageOpen(i);
-    if (i < STAGES.length - 1) { ctx.fillStyle = stageDone(i) ? '#ffd84a' : '#3a2a5a'; if (i === MAIN_STAGES - 1) ctx.fillStyle = 'rgba(139,172,15,.4)'; ctx.fillRect(x, y - 1, 28, 2); }
-    const col = THEMES[STAGES[i].theme].accent;
-    ctx.fillStyle = '#1a1030'; ctx.fillRect(x - 7, y - 7, 14, 14);
-    ctx.fillStyle = locked ? '#3a2a5a' : col; ctx.fillRect(x - 6, y - 6, 12, 12);
-    ctx.fillStyle = locked ? '#2a1a40' : '#1a1030'; ctx.fillRect(x - 4, y - 4, 8, 8);
-    if (stageDone(i)) { ctx.fillStyle = '#ffd84a'; ctx.fillRect(x - 2, y - 2, 4, 4); }
-    if (locked) { ctx.fillStyle = '#6a6290'; ctx.fillRect(x - 2, y - 1, 4, 3); ctx.fillRect(x - 1, y - 3, 2, 2); }
-    if (i === G.sel) {
-      const b = Math.round(Math.sin(G.frame * 0.15) * 2);
-      ctx.drawImage(hero().spr.idle.r, x - 6, y - 24 + b);
-      ctx.strokeStyle = '#ffffff'; ctx.strokeRect(x - 8.5, y - 8.5, 17, 17);
-    }
-  }
-  // bottom controls
-  ctx.fillStyle = 'rgba(8,4,20,.7)'; ctx.fillRect(0, 150, VW, 30);
-  Text.draw(ctx, '<', 24, 158, G.sel > 0 ? '#ffffff' : '#4a4270', 2, 'c');
-  Text.draw(ctx, '>', 296, 158, G.sel < lastOpen() ? '#ffffff' : '#4a4270', 2, 'c');
-  ctx.fillStyle = th.accent; ctx.globalAlpha = 0.35 + Math.sin(G.frame * 0.1) * 0.15; ctx.fillRect(116, 154, 88, 20); ctx.globalAlpha = 1;
-  Text.draw(ctx, 'PLAY', 160, 159, '#ffffff', 2, 'c');
-  if (tapeCount() < SECRET_TAPES && G.sel >= MAIN_STAGES - 1) Text.draw(ctx, 'FIND ' + SECRET_TAPES + ' MIXTAPES FOR A SECRET...', 160, 145, '#8bac0f', 1, 'c');
-  const ab = [];
-  if (G.save.cleared >= 2) ab.push('DOUBLE JUMP'); if (G.save.cleared >= 4) ab.push('DASH');
-  Text.draw(ctx, ab.length ? 'CHIPS: ' + ab.join(' + ') : (Input.isTouch ? 'B: TOY SHOP' : 'X: TOY SHOP') + ' - UP: SLEIGH RIDE', 160, 103, '#8a82b0', 1, 'c');
+  Text.draw(ctx, 'BEST ' + (best ? fmtTime(best) : '--:--') + '   RANK ' + (rank || '-'), st.boss ? 24 : 70, 149, '#ffffff');
+  Text.draw(ctx, h.name + ' (DOWN TO SWAP)', 24, 161, '#8a82b0');
+  if (tapeCount() < SECRET_TAPES && G.sel >= MAIN_STAGES - 1) Text.draw(ctx, 'FIND ' + SECRET_TAPES + ' MIXTAPES FOR A SECRET...', 24, 170, '#8bac0f');
+  else Text.draw(ctx, (Input.isTouch ? 'B' : 'X') + ': SHOP   UP: SLEIGH RIDE', 24, 170, '#6a6290');
+  ctx.fillStyle = th.accent; ctx.globalAlpha = 0.35 + Math.sin(G.frame * 0.1) * 0.15; ctx.fillRect(232, 146, 58, 22); ctx.globalAlpha = 1;
+  Text.draw(ctx, 'PLAY', 261, 152, '#ffffff', 2, 'c');
 }
 
 function drawClear() {
