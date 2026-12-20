@@ -45,6 +45,7 @@ const G = {
   // ------------------------------------------------------------ stage lifecycle
   startStage(i) {
     const L = buildStage(i);
+    this.guardian = null;
     this.level = L; this.enemies = []; this.pickups = []; this.props = []; this.bullets = []; this.parts = []; this.texts = []; this.bumps = [];
     const mh = 3 + (this.save.upg.hp1 ? 1 : 0) + (this.save.upg.hp2 ? 1 : 0);
     this.run = { index: i, bits: 0, tapes: [false, false, false], time: 0, deaths: 0, check: null, maxHp: mh, hp: mh, intro: 100 };
@@ -52,7 +53,8 @@ const G = {
     for (const e of L.ents) {
       switch (e.t) {
         case 'start': this.player = new Player(e.x, e.y); this.run.check = { x: e.x, y: e.y }; break;
-        case 'goal': this.props.push(new Goal(e.x, e.y)); break;
+        case 'goal': this.props.push(new Goal(e.x, e.y, e.locked)); break;
+        case 'guardian': { const g = new Guardian(e.x, e.y, L.theme); g.minX = (L.w - 31) * TILE; g.maxX = L.w * TILE - TILE; this.guardian = g; this.enemies.push(g); break; }
         case 'check': this.props.push(new Checkpoint(e.x, e.y)); break;
         case 'spring': this.props.push(new Spring(e.x, e.y)); break;
         case 'fan': this.props.push(new Fan(e.x, e.y)); break;
@@ -156,6 +158,12 @@ const G = {
     this.writeSave();
     this.result = { id, time: r.time, bits: r.bits, tapes, deaths: r.deaths, rank, newBest, unlock: before < s.cleared ? ABILITIES[s.cleared] : null, t: 0 };
     this.state = 'clear';
+  },
+  guardianDefeated(g) {
+    const goal = this.props.find(o => o.kind === 'goal');
+    if (goal) { goal.locked = false; this.burst(goal.x + 12, goal.y + 172, '#ffd84a', 30); }
+    this.sfx('clear'); this.popText(g.x + 10, g.y - 10, g.name + ' DOWN!', '#ffd84a');
+    this.run.hp = this.run.maxHp;
   },
   bossDefeated() { this.clearStage(); this.result.boss = true; },
 
@@ -429,7 +437,7 @@ function updatePlay() {
     if (e.dead) continue;
     e.update(G);
     if (e.dead || !overlap(p, e)) continue;
-    if (e.kind === 'boss') {
+    if (e.kind === 'boss' || e.kind === 'guardian') {
       if (e.state === 'dying') continue;
       if (p.vy > 0 && p.y + p.h - e.y < 12) { if (e.hit(G)) { p.vy = -6.2; p.jumpHeld = true; p.airJumps = G.save.cleared >= 2 ? 1 : 0; p.canDash = true; } else p.vy = -4; }
       else G.hurt();
@@ -488,7 +496,7 @@ function updatePlay() {
       o.on = true; r.check = { x: o.x - 1, y: o.y + 6 }; G.sfx('check'); G.burst(o.x + 7, o.y + 4, '#ffd84a', 18);
       G.popText(o.x + 7, o.y - 6, 'CHECKPOINT', '#7dff7a');
       if (r.hp < r.maxHp) r.hp = r.maxHp;
-    } else if (o.kind === 'goal') {
+    } else if (o.kind === 'goal' && !o.locked) {
       G.burst(o.x + 12, o.y + 20, '#ffd84a', 30);
       return G.clearStage();
     }
@@ -584,6 +592,8 @@ function drawLevel() {
   ctx.globalAlpha = 1;
   for (const t of G.texts) { ctx.globalAlpha = Math.min(1, t.life / 20); Text.draw(ctx, t.txt, t.x - cx, t.y - cy, t.c, 1, 'c'); }
   ctx.globalAlpha = 1;
+  const fg = Art.bg(th).fg;
+  if (fg) { let x = -Math.floor((G.cam.x * 1.25) % Art.BGW); for (; x < VW; x += Art.BGW) ctx.drawImage(fg, x, VH - 30 + Math.round((12 - G.cam.y) * 0.6)); }
   G.drawWeather(ctx);
 }
 
@@ -600,6 +610,12 @@ function drawHUD() {
   Text.draw(ctx, fmtTime(r.time), 272, 4, '#ffffff', 1, 'r');
   Text.draw(ctx, Input.isTouch ? '' : 'P', 316, 4, '#6a6290', 1, 'r');
   if (Input.isTouch) { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(286, 2, 30, 9); Text.draw(ctx, 'II', 301, 4, '#fff', 1, 'c'); }
+  const gd = G.guardian;
+  if (gd && !gd.dead && gd.state !== 'sleep') {
+    Text.draw(ctx, gd.name, 160, 18, th.accent, 1, 'c');
+    ctx.fillStyle = '#1a1030'; ctx.fillRect(110, 25, 100, 5);
+    ctx.fillStyle = th.accent; ctx.fillRect(111, 26, 98 * Math.max(0, gd.hp) / gd.maxHp, 3);
+  }
   if (G.boss) {
     const b = G.boss;
     Text.draw(ctx, 'KRAMPUS.EXE', 160, 18, '#ff3d5a', 1, 'c');

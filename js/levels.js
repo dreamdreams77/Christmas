@@ -70,6 +70,8 @@ const CHUNKS = {
     '....ooo..ooo....', '................', '................', '..aaabbbaaabbb..', '##............##', '##............##'] },
   blinktower: { d: 3, th: [3], rows: ['................', '................', '..........T.....', '.........aaa....', '................', '......bbb.......',
     '................', '...aaa..........', '................', '................', '##^^^^^^^^^^^^##', '################'] },
+  arena: { d: 0, rows: ['................................', '................................', '................................', '................................', '................................', '................................',
+    '................................', '......====..........====........', '................................', '....................K.......g...', '################################', '################################'] },
   boss: { d: 0, rows: [
     '################################', '#..............................#', '#..............................#', '#..............................#',
     '#............======............#', '#..............................#', '#..............................#', '#....====..............====....#',
@@ -78,11 +80,11 @@ const CHUNKS = {
 
 const STAGES = [
   { id: '1-1', theme: 0, seed: 101, diff: [1, 1, 1, 1, 1, 1] },
-  { id: '1-2', theme: 0, seed: 102, diff: [1, 1, 2, 1, 2, 1, 2] },
+  { id: '1-2', theme: 0, seed: 102, guardian: true, diff: [1, 1, 2, 1, 2, 1, 2] },
   { id: '2-1', theme: 1, seed: 201, feature: 'escalators', diff: [1, 2, 1, 2, 1, 2, 2] },
-  { id: '2-2', theme: 1, seed: 202, feature: 'walkwaygap', diff: [2, 1, 2, 3, 2, 1, 2, 2] },
+  { id: '2-2', theme: 1, seed: 202, guardian: true, feature: 'walkwaygap', diff: [2, 1, 2, 3, 2, 1, 2, 2] },
   { id: '3-1', theme: 2, seed: 301, diff: [2, 2, 1, 3, 2, 2, 3, 2] },
-  { id: '3-2', theme: 2, seed: 302, diff: [2, 3, 2, 2, 3, 2, 3, 2] },
+  { id: '3-2', theme: 2, seed: 302, guardian: true, diff: [2, 3, 2, 2, 3, 2, 3, 2] },
   { id: '4-1', theme: 3, seed: 401, diff: [2, 3, 2, 3, 2, 3, 3, 2, 3] },
   { id: '4-2', theme: 3, seed: 402, diff: [3, 2, 3, 3, 2, 3, 3, 2, 3] },
   { id: 'XX', theme: 4, seed: 999, boss: true }
@@ -102,7 +104,7 @@ function buildStage(index) {
     });
     if (st.feature) list[list.length - 2] = CHUNKS[st.feature].rows; // each world shows off its gimmick
     const mid = Math.floor(list.length / 2);
-    parts = [CHUNKS.start.rows, ...list.slice(0, mid), CHUNKS.check.rows, ...list.slice(mid), CHUNKS.goal.rows];
+    parts = [CHUNKS.start.rows, ...list.slice(0, mid), CHUNKS.check.rows, ...list.slice(mid), st.guardian ? CHUNKS.arena.rows : CHUNKS.goal.rows];
   }
   const rows = Array.from({ length: MAP_H }, (_, y) => parts.map(p => p[y]).join(''));
   const w = rows[0].length, tiles = new Uint8Array(w * MAP_H), ents = [];
@@ -133,6 +135,8 @@ function buildStage(index) {
       case 'h': ents.push({ t: 'hopper', x: px, y: py }); break;
       case 'P': ents.push({ t: 'start', x: px, y: py }); break;
       case 'G': ents.push({ t: 'goal', x: px, y: py }); break;
+      case 'g': ents.push({ t: 'goal', x: px, y: py, locked: true }); break;
+      case 'K': ents.push({ t: 'guardian', x: px, y: py }); break;
       case 'C': ents.push({ t: 'check', x: px, y: py }); break;
       case 'o': ents.push({ t: 'bit', x: px, y: py }); break;
       case 'H': ents.push({ t: 'heart', x: px, y: py }); break;

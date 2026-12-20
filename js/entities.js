@@ -278,6 +278,74 @@ class Pickup {
     }
   }
 }
+// ---------------------------------------------------------------- world guardians (mini-bosses)
+const GUARDIANS = ['TIN TITAN', 'CART KING', 'NEON GARGOYLE'];
+class Guardian {
+  constructor(x, y, theme) {
+    this.w = 20; this.h = 20; this.x = x - 2; this.y = y - 4; this.vx = 0; this.vy = 0; this.t = 0; this.face = -1;
+    this.hp = this.maxHp = theme >= 2 ? 4 : 3; this.speed = 0.7 + theme * 0.2; this.inv = 0;
+    this.state = 'sleep'; this.kind = 'guardian'; this.name = GUARDIANS[theme] || 'GUARDIAN'; this.minX = 0; this.maxX = 99999;
+  }
+  set(s) { this.state = s; this.t = 0; }
+  update(G) {
+    const L = G.level, p = G.player, angry = this.hp < this.maxHp;
+    this.t++; if (this.inv > 0) this.inv--;
+    this.vy = Math.min(this.vy + 0.32, 6);
+    switch (this.state) {
+      case 'sleep':
+        if (Math.abs(p.x - this.x) < 170) { this.set('roar'); G.sfx('bosshit'); G.shake(4); }
+        break;
+      case 'roar': this.vx = 0; if (this.t > 50) this.set('walk'); break;
+      case 'walk':
+        if (this.t % 40 === 1) this.face = p.x > this.x ? 1 : -1;
+        this.vx = this.face * this.speed * (angry ? 1.4 : 1);
+        if (this.t > (angry ? 110 : 150)) this.set('crouch');
+        break;
+      case 'crouch': this.vx = 0; if (this.t > 28) { this.face = p.x > this.x ? 1 : -1; this.vy = -7; this.vx = this.face * 1.6; this.set('air'); } break;
+      case 'air':
+        if (this.onGround && this.t > 4) {
+          G.shake(5); G.sfx('boom');
+          const fy = this.y + this.h - 6;
+          G.bullets.push(new Bullet(this.x, fy, -2.3, 0), new Bullet(this.x + this.w, fy, 2.3, 0));
+          for (let i = 0; i < 10; i++) G.part(this.x + Math.random() * this.w, this.y + this.h, (Math.random() - 0.5) * 3, -Math.random() * 2, '#ffffff', 20);
+          this.set('walk');
+        }
+        break;
+      case 'dying':
+        this.vx = 0;
+        if (this.t % 6 === 0) { G.burst(this.x + Math.random() * this.w, this.y + Math.random() * this.h, ['#ffd84a', '#fff', THEMES[L.theme].accent][this.t % 3], 8); G.sfx('stomp'); }
+        if (this.t > 70) { this.dead = true; G.guardianDefeated(this); }
+        break;
+    }
+    moveX(L, this, this.vx);
+    if (this.x < this.minX) { this.x = this.minX; this.face = 1; }
+    if (this.x + this.w > this.maxX) { this.x = this.maxX - this.w; this.face = -1; }
+    moveY(L, this, this.vy);
+  }
+  hit(G) {
+    if (this.inv > 0 || this.state === 'dying' || this.state === 'sleep') return false;
+    this.hp--; this.inv = 50; G.sfx('bosshit'); G.shake(4); G.hitStop = 5;
+    G.burst(this.x + this.w / 2, this.y, '#ffd84a', 12);
+    if (this.hp <= 0) this.set('dying'); else this.set('walk');
+    return true;
+  }
+  draw(ctx, G, cx, cy) {
+    const set = Art.enemySprites[G.level.theme].walker;
+    if (!set) return;
+    const s = set[Math.floor(this.t / (this.state === 'walk' ? 8 : 20)) % 2];
+    const flash = this.inv > 0 && this.inv % 6 < 3;
+    const img = flash ? (this.face > 0 ? s.w : s.wl) : (this.face > 0 ? s.r : s.l);
+    const sq = this.state === 'crouch' ? 4 : 0, sh = this.state === 'roar' || this.state === 'crouch' ? (this.t % 4 < 2 ? 1 : -1) : 0;
+    ctx.drawImage(img, Math.round(this.x - 2 - cx + sh), Math.round(this.y - 4 + sq - cy), 24, 24 - sq);
+    // crown so it reads as a boss
+    const x = Math.round(this.x + 4 - cx + sh), y = Math.round(this.y - 10 + sq - cy);
+    ctx.fillStyle = '#1a1030'; ctx.fillRect(x - 1, y - 1, 14, 6);
+    ctx.fillStyle = '#ffd84a'; ctx.fillRect(x, y + 2, 12, 3); ctx.fillRect(x, y, 2, 2); ctx.fillRect(x + 5, y - 1, 2, 3); ctx.fillRect(x + 10, y, 2, 2);
+    ctx.fillStyle = '#ff3d5a'; ctx.fillRect(x + 5, y + 3, 2, 1);
+    if (this.state === 'sleep' && G.frame % 60 < 40) Text.draw(ctx, 'Z', x + 14, y - 6 - (G.frame % 60) / 10, '#ffffff', 1, 'l');
+  }
+}
+
 class Fan {
   constructor(x, y) { this.x = x; this.y = y; this.w = 16; this.h = 16; this.kind = 'fan'; this.t = 0; this.reach = 120; }
   update(G) {
@@ -317,9 +385,10 @@ class Checkpoint {
   }
 }
 class Goal {
-  constructor(x, y) { this.x = x - 4; this.y = y - 178; this.w = 24; this.h = 194; this.kind = 'goal'; } // tall hitbox: can't be jumped over
+  constructor(x, y, locked) { this.x = x - 4; this.y = y - 178; this.w = 24; this.h = 194; this.kind = 'goal'; this.locked = !!locked; } // tall hitbox: can't be jumped over
   update() {}
   draw(ctx, G, cx, cy) {
+    if (this.locked) return;
     const x = Math.round(this.x - cx), y = Math.round(this.y + 160 - cy), t = G.frame;
     // light beam
     for (let i = 0; i < 3; i++) {

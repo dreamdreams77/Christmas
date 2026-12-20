@@ -398,7 +398,36 @@ const Art = (() => {
       cbx.globalAlpha = 1;
       layers.push({ c: cb, f: 0.2 });
     }
-    return { sky, layers };
+    // foreground silhouettes (drawn in front of the action, scroll faster)
+    const [fg, fx] = makeCanvas(BGW, 30);
+    const FR = RNG(500 + ti);
+    if (k === 'frost') {
+      for (let x = 0; x < BGW; x += FR.int(30, 60)) {
+        const r = FR.int(8, 16);
+        fx.fillStyle = '#0b0a26'; fx.beginPath(); fx.arc(x, 30, r, Math.PI, 0); fx.fill();
+        fx.fillStyle = '#c8d8f8'; fx.fillRect(x - r + 3, 30 - r, r * 2 - 6, 1);
+        if (FR() < 0.4) { const h = FR.int(16, 26); fx.fillStyle = '#0b0a26'; fx.beginPath(); fx.moveTo(x + 18, 30 - h); fx.lineTo(x + 10, 30); fx.lineTo(x + 26, 30); fx.fill(); }
+      }
+    } else if (k === 'mall') {
+      for (let x = 10; x < BGW; x += FR.int(70, 110)) {
+        fx.fillStyle = '#1a0a2a'; fx.fillRect(x, 20, 30, 10); fx.fillStyle = '#46f0e0'; fx.fillRect(x, 20, 30, 1);
+        fx.strokeStyle = '#1a0a2a'; fx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) { fx.beginPath(); fx.moveTo(x + 15, 21); fx.quadraticCurveTo(x + 15 + (i - 2.5) * 6, 4, x + 15 + (i - 2.5) * 9, 12 + (i % 2) * 4); fx.stroke(); }
+        fx.lineWidth = 1;
+      }
+    } else if (k === 'roof') {
+      fx.fillStyle = '#07020e'; fx.fillRect(0, 14, BGW, 2); fx.fillRect(0, 24, BGW, 6);
+      for (let x = 0; x < BGW; x += 20) fx.fillRect(x, 14, 2, 16);
+      for (let x = 40; x < BGW; x += FR.int(120, 180)) { fx.fillRect(x, 2, 3, 28); fx.fillStyle = '#ff3d5a'; fx.fillRect(x - 1, 1, 5, 2); fx.fillStyle = '#07020e'; }
+    } else {
+      const c = k === 'boss' ? '#ff3d5a' : '#00ff9c';
+      for (let x = 0; x < BGW; x += FR.int(40, 80)) {
+        const h = FR.int(10, 28), w = FR.int(8, 16);
+        fx.fillStyle = '#000'; fx.fillRect(x, 30 - h, w, h);
+        fx.fillStyle = c; fx.globalAlpha = 0.7; fx.fillRect(x, 30 - h, w, 1); fx.globalAlpha = 0.25; fx.fillRect(x + 2, 32 - h, 1, h); fx.globalAlpha = 1;
+      }
+    }
+    return { sky, layers, fg };
   }
   const bgCache = {};
   const bg = ti => bgCache[ti] || (bgCache[ti] = buildBG(ti));

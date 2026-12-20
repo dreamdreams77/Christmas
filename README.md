@@ -23,7 +23,8 @@ Turn your phone sideways and tap **FULL** for the best view.
 
 - **4 worlds, 9 stages:** Frostbyte Workshop (snowy toy factory), Neon Mall '93 (vaporwave mall),
   Midnight Rooftops (synthwave city in the rain), The Cybergrid (wireframe VR), then a boss fight
-  against **KRAMPUS.EXE**, a haunted CRT monitor with horns.
+  against **KRAMPUS.EXE**, a haunted CRT monitor with horns. Worlds 1 to 3 end with a crowned guardian
+  (Tin Titan, Cart King, Neon Gargoyle) that guards the exit gift.
 - **Chips that change how you play:** Rocket Boots (double jump) after World 1, Turbo Chip (dash) after
   World 2. High-up tapes in early stages need them, so old stages are worth replaying.
 - **24 hidden mixtapes**, 3 per stage, plus best times and S/A/B/C ranks per stage.
@@ -34,6 +35,7 @@ Turn your phone sideways and tap **FULL** for the best view.
 - **A gimmick per world:** slippery snow in the Workshop, moving walkways in the Mall, updraft fans on the
   Rooftops and on/off blocks that swap every few seconds in the Cybergrid.
 - Chiptune soundtrack per world, with a Sound Test in Options (WebAudio pulse/triangle/noise channels).
+- A foreground scenery layer in every world for extra depth.
 - Optional CRT filter with scanlines, bloom and the odd glitch.
 
 ## Files
