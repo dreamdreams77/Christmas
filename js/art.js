@@ -55,10 +55,13 @@ const Art = (() => {
     ['....kkkk....', '...kbbbbk...', '..kbweewbk..', '.kwkbbbbkwk.', 'kwk.kBBk.kwk', 'kk...kk...kk', 'k..........k', '............']];
   const TURRET = ['....kkkk....', '...kbbbbk...', '..kbwbbbbk..', '..kbbbbbbkkk', '..kbbbbbbbbk', '..kbbbbbbkkk',
     '..kkkkkkkk..', '...kBBBBk...', '..kBBBBBBk..', '.kBBBBBBBBk.', 'kkkkkkkkkkkk', 'kBBBBBBBBBBk'];
+  const HOP = ['...kkkkkk...', '..kbbbbbbk..', '.kbwwbbwwbk.', '.kbwebbwebk.', 'kbbbbbbbbbbk', 'kbBBBBBBBBbk',
+    '.kBBwwwwBBk.', '..kkkkkkkk..', '...kb..bk...', '..kkk..kkk..'];
   const enemySprites = THEMES.map(t => ({
     walker: t.walker ? WALK_LEGS.map(l => spriteSet([...WALK_BODY, ...l], t.walker)) : null,
     flyer: t.flyer ? FLY.map(f => spriteSet(f, t.flyer)) : null,
-    turret: t.turret ? spriteSet(TURRET, t.turret) : null
+    turret: t.turret ? spriteSet(TURRET, t.turret) : null,
+    hopper: t.turret ? spriteSet(HOP, Object.assign({ e: '#1a1030' }, t.turret)) : null
   }));
 
   // ---------------------------------------------------------------- pickups
@@ -101,7 +104,13 @@ const Art = (() => {
       sx.fillStyle = th.spike[0];
       sx.beginPath(); sx.moveTo(bx, 16); sx.lineTo(bx + 2, 6 + (i % 2) * 2); sx.lineTo(bx + 2, 16); sx.fill();
     }
-    return { mid, top, plat: pc, spike: sc };
+    const [cc, cx2] = mk();
+    paintMid(th.key, cx2, R, 1);
+    cx2.fillStyle = 'rgba(0,0,0,.45)'; cx2.fillRect(0, 0, 16, 1); cx2.fillRect(0, 15, 16, 1); cx2.fillRect(0, 0, 1, 16); cx2.fillRect(15, 0, 1, 16);
+    cx2.fillStyle = 'rgba(0,0,0,.6)';
+    [[3, 1], [4, 2], [4, 3], [5, 4], [6, 5], [6, 6], [9, 6], [10, 7], [11, 8], [7, 7], [7, 8], [6, 9], [6, 10], [5, 11], [10, 11], [11, 12], [12, 13]].forEach(([a, b]) => cx2.fillRect(a, b, 1, 1));
+    cx2.fillStyle = 'rgba(255,255,255,.35)'; cx2.fillRect(1, 1, 14, 1);
+    return { mid, top, plat: pc, spike: sc, crumble: cc };
   }
   function paintMid(k, x, R, v) {
     if (k === 'frost') {

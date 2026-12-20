@@ -7,7 +7,7 @@ function tileAt(L, tx, ty) {
   if (ty < 0 || ty >= L.h) return T_EMPTY;
   return L.tiles[ty * L.w + tx];
 }
-const isSolid = t => t === T_SOLID || t === T_GIFT || t === T_USED;
+const isSolid = t => t === T_SOLID || t === T_GIFT || t === T_USED || t === T_CRUMBLE;
 
 function moveX(L, e, dx) {
   e.x += dx; e.hitWall = 0;
@@ -69,7 +69,7 @@ class Player {
       if (G.frame % 2 === 0) this.trail.push({ x: this.x, y: this.y, f: this.face, life: 12 });
       if (this.dashT === 0) this.vx *= 0.5;
     } else {
-      const max = 2.05, acc = this.onGround ? 0.3 : 0.2;
+      const max = G.save.upg.turbo ? 2.3 : 2.05, acc = this.onGround ? 0.3 : 0.2;
       if (dir) {
         this.face = dir;
         if (Math.abs(this.vx) < max || sign(this.vx) !== dir) this.vx += dir * acc;
@@ -106,6 +106,11 @@ class Player {
     moveX(L, this, this.vx);
     moveY(L, this, this.vy);
     if (this.bonk) G.bonk(this.bonk.tx, this.bonk.ty);
+    if (this.onGround) { // start crumbling blocks underfoot
+      const ty = Math.floor((this.y + this.h + 1) / TILE);
+      for (let tx = Math.floor(this.x / TILE); tx <= Math.floor((this.x + this.w - 0.01) / TILE); tx++)
+        if (tileAt(L, tx, ty) === T_CRUMBLE) G.crumble(tx, ty);
+    }
     if (!wasGround && this.onGround) {
       this.sx = 1.25; this.sy = 0.8;
       if (fallV > 3) for (let i = 0; i < 6; i++) G.part(this.x + 4, this.y + 12, (Math.random() - 0.5) * 2.5, -Math.random(), '#ffffff', 14);
@@ -210,6 +215,31 @@ class Turret {
     const s = Art.enemySprites[G.level.theme].turret;
     const flash = this.t < 14 && this.t % 4 < 2;
     ctx.drawImage(flash ? (this.face > 0 ? s.w : s.wl) : (this.face > 0 ? s.r : s.l), Math.round(this.x - cx), Math.round(this.y - cy));
+  }
+}
+class Hopper {
+  constructor(x, y) { this.x = x + 2; this.y = y + 6; this.w = 12; this.h = 10; this.vx = 0; this.vy = 0; this.t = 40 + Math.random() * 40; this.face = -1; this.kind = 'hopper'; }
+  update(G) {
+    const L = G.level, p = G.player;
+    this.vy = Math.min(this.vy + 0.3, 5);
+    if (this.onGround) {
+      this.vx = 0;
+      if (--this.t <= 0 && Math.abs(p.x - this.x) < 160) {
+        this.face = p.x > this.x ? 1 : -1;
+        this.vy = -5.2; this.vx = this.face * 1.3; this.t = 70;
+      }
+    }
+    moveX(L, this, this.vx);
+    if (this.hitWall) this.vx = -this.vx;
+    moveY(L, this, this.vy);
+    if (this.y > L.h * TILE + 40) this.dead = true;
+  }
+  draw(ctx, G, cx, cy) {
+    const s = Art.enemySprites[G.level.theme].hopper;
+    if (!s) return;
+    const crouch = this.onGround && this.t < 14, stretch = !this.onGround && this.vy < 0;
+    const w = crouch ? 14 : stretch ? 10 : 12, h = crouch ? 8 : stretch ? 12 : 10;
+    ctx.drawImage(this.face > 0 ? s.r : s.l, Math.round(this.x + 6 - w / 2 - cx), Math.round(this.y + 10 - h - cy), w, h);
   }
 }
 class Bullet {

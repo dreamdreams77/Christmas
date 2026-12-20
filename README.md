@@ -27,7 +27,10 @@ Turn your phone sideways and tap **FULL** for the best view.
 - **Chips that change how you play:** Rocket Boots (double jump) after World 1, Turbo Chip (dash) after
   World 2. High-up tapes in early stages need them, so old stages are worth replaying.
 - **24 hidden mixtapes**, 3 per stage, plus best times and S/A/B/C ranks per stage.
-- Gift blocks, springs, checkpoint trees, stomp combos, walkers, flyers, turrets.
+- **Toy Shop:** bits you collect are banked when you clear a stage. Spend them on Extra Heart, Mega Heart,
+  Bit Magnet, Lucky Ribbon (better gift blocks) and Turbo Sneakers.
+- Gift blocks, springs, crumbling blocks, checkpoint trees, stomp combos with impact pauses,
+  walkers, flyers, hoppers and turrets.
 - Chiptune soundtrack per world (WebAudio pulse/triangle/noise channels).
 - Optional CRT filter with scanlines, bloom and the odd glitch.
 

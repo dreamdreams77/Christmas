@@ -8,6 +8,14 @@ const ABILITIES = {
   6: { name: 'GRID KEY', lines: ['THE GATE TO THE CYBERGRID', 'IS OPEN. KRAMPUS.EXE', 'WAITS AT MIDNIGHT...'] }
 };
 
+const SHOP = [
+  { id: 'hp1', name: 'EXTRA HEART', price: 60, desc: ['START EVERY STAGE WITH', 'ONE MORE HEART.'] },
+  { id: 'magnet', name: 'BIT MAGNET', price: 90, desc: ['NEARBY BITS FLY', 'STRAIGHT TO YOU.'] },
+  { id: 'lucky', name: 'LUCKY RIBBON', price: 80, desc: ['GIFT BLOCKS DROP 10 BITS', 'AND HEARTS MORE OFTEN.'] },
+  { id: 'turbo', name: 'TURBO SNEAKERS', price: 120, desc: ['RUN A LITTLE FASTER.', 'FEELS VERY 1996.'] },
+  { id: 'hp2', name: 'MEGA HEART', price: 180, need: 'hp1', desc: ['ANOTHER HEART ON TOP.', 'NEEDS EXTRA HEART FIRST.'] }
+];
+
 const G = {
   state: 'title', frame: 0, sel: 0, menu: null, fade: null, shakeT: 0, flash: 0,
   level: null, player: null, enemies: [], pickups: [], props: [], bullets: [], parts: [], texts: [], bumps: [],
@@ -16,9 +24,10 @@ const G = {
   // ------------------------------------------------------------ save data
   save: null,
   loadSave() {
-    const def = { cleared: 0, tapes: {}, best: {}, ranks: {}, crt: true, music: true, sfx: true, story: false };
+    const def = { cleared: 0, tapes: {}, best: {}, ranks: {}, crt: true, music: true, sfx: true, story: false, wallet: 0, upg: {} };
     try { this.save = Object.assign(def, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }
     catch (e) { this.save = def; }
+    this.save.upg = this.save.upg || {};
     Sound.setOpt('music', this.save.music); Sound.setOpt('sfx', this.save.sfx);
   },
   writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) { /* private mode */ } },
@@ -34,7 +43,9 @@ const G = {
   startStage(i) {
     const L = buildStage(i);
     this.level = L; this.enemies = []; this.pickups = []; this.props = []; this.bullets = []; this.parts = []; this.texts = []; this.bumps = [];
-    this.run = { index: i, bits: 0, tapes: [false, false, false], time: 0, deaths: 0, check: null, maxHp: 3, hp: 3, intro: 100 };
+    const mh = 3 + (this.save.upg.hp1 ? 1 : 0) + (this.save.upg.hp2 ? 1 : 0);
+    this.run = { index: i, bits: 0, tapes: [false, false, false], time: 0, deaths: 0, check: null, maxHp: mh, hp: mh, intro: 100 };
+    this.crumbles = []; this.hitStop = 0;
     for (const e of L.ents) {
       switch (e.t) {
         case 'start': this.player = new Player(e.x, e.y); this.run.check = { x: e.x, y: e.y }; break;
@@ -45,6 +56,7 @@ const G = {
         case 'walker': this.enemies.push(new Walker(e.x, e.y)); break;
         case 'flyer': this.enemies.push(new Flyer(e.x, e.y)); break;
         case 'turret': this.enemies.push(new Turret(e.x, e.y)); break;
+        case 'hopper': this.enemies.push(new Hopper(e.x, e.y)); break;
       }
     }
     if (L.stage.boss) { this.boss = new Boss(); this.enemies.push(this.boss); } else this.boss = null;
@@ -63,7 +75,7 @@ const G = {
     const p = this.player;
     if (p.inv > 0 || (p.dashT > 0 && !spike) || this.state !== 'play') return;
     this.run.hp--; p.inv = 90; p.vx = -p.face * 2.5; p.vy = spike ? -5.5 : -3.5; p.dashT = 0;
-    this.sfx('hurt'); this.shake(5); this.flash = 4;
+    this.sfx('hurt'); this.shake(5); this.flash = 4; this.hitStop = 6;
     if (this.run.hp <= 0) this.die();
   },
   fell() {
@@ -83,15 +95,34 @@ const G = {
     L.tiles[ty * L.w + tx] = T_USED;
     this.bumps.push({ tx, ty, t: 8 });
     this.sfx('bump'); this.sfx('bit');
-    this.run.bits += 5;
-    this.popText(tx * TILE + 8, ty * TILE - 4, '+5', '#ffd84a');
+    const gain = this.save.upg.lucky ? 10 : 5;
+    this.run.bits += gain;
+    this.popText(tx * TILE + 8, ty * TILE - 4, '+' + gain, '#ffd84a');
     for (let i = 0; i < 5; i++) this.part(tx * TILE + 8, ty * TILE, (Math.random() - 0.5) * 2, -2 - Math.random() * 2, '#ffd84a', 30, 0.15, 2);
-    if (this.run.hp < this.run.maxHp && Math.random() < 0.4) {
+    if (this.run.hp < this.run.maxHp && Math.random() < (this.save.upg.lucky ? 0.75 : 0.4)) {
       const h = new Pickup('heart', tx * TILE, (ty - 1) * TILE); this.pickups.push(h);
     }
   },
+  crumble(tx, ty) {
+    if (this.crumbles.some(c => c.tx === tx && c.ty === ty)) return;
+    this.crumbles.push({ tx, ty, t: 0, gone: false });
+  },
+  updateCrumbles() {
+    const L = this.level, p = this.player;
+    for (const c of this.crumbles) {
+      c.t++;
+      if (!c.gone && c.t >= 26) {
+        c.gone = true; L.tiles[c.ty * L.w + c.tx] = T_EMPTY; this.sfx('bump');
+        for (let i = 0; i < 8; i++) this.part(c.tx * TILE + Math.random() * 16, c.ty * TILE + Math.random() * 16, (Math.random() - 0.5) * 1.5, Math.random() * 2, THEMES[L.theme].hud, 30, 0.15, 2);
+      } else if (c.gone && c.t >= 220) {
+        const box = { x: c.tx * TILE, y: c.ty * TILE, w: 16, h: 16 };
+        if (!overlap(p, box)) { L.tiles[c.ty * L.w + c.tx] = T_CRUMBLE; c.done = true; }
+      }
+    }
+    this.crumbles = this.crumbles.filter(c => !c.done);
+  },
   kill(e, how) {
-    e.dead = true; this.sfx('stomp');
+    e.dead = true; this.sfx('stomp'); this.hitStop = 3; this.shake(2);
     this.burst(e.x + e.w / 2, e.y + e.h / 2, THEMES[this.level.theme].accent, 12);
     const p = this.player;
     p.combo++;
@@ -117,6 +148,7 @@ const G = {
     if (!s.ranks[id] || order.indexOf(rank) > order.indexOf(s.ranks[id])) s.ranks[id] = rank;
     const before = s.cleared;
     s.cleared = Math.max(s.cleared, r.index + 1);
+    s.wallet = (s.wallet || 0) + r.bits;
     this.writeSave();
     this.result = { id, time: r.time, bits: r.bits, tapes, deaths: r.deaths, rank, newBest, unlock: before < s.cleared ? ABILITIES[s.cleared] : null, t: 0 };
     this.state = 'clear';
@@ -257,6 +289,38 @@ function openPause() {
     { label: 'QUIT TO MAP', act: () => transition(goMap) }
   ], 74);
 }
+function openShop() {
+  G.state = 'shop'; G.shopMsg = '';
+  const items = SHOP.map(it => ({
+    label: () => it.name + '  ' + (G.save.upg[it.id] ? 'OWNED' : it.price), it,
+    act: () => {
+      const s = G.save;
+      if (s.upg[it.id]) { G.shopMsg = 'ALREADY OWNED'; G.sfx('bump'); }
+      else if (it.need && !s.upg[it.need]) { G.shopMsg = 'BUY EXTRA HEART FIRST'; G.sfx('bump'); }
+      else if ((s.wallet || 0) < it.price) { G.shopMsg = 'NOT ENOUGH BITS'; G.sfx('bump'); }
+      else { s.wallet -= it.price; s.upg[it.id] = true; G.writeSave(); G.shopMsg = 'THANK YOU, COME AGAIN!'; G.sfx('tape'); G.flash = 3; }
+    }
+  }));
+  items.push({ label: 'BACK', act: () => goMap() });
+  G.menu = Menu(items, 40, { gap: 12 });
+}
+function drawShop() {
+  drawBG(1, G.frame * 0.5, 12);
+  ctx.fillStyle = 'rgba(8,4,20,.55)'; ctx.fillRect(0, 0, VW, VH);
+  Text.chrome(ctx, 'TOY SHOP', 160, 10, 3, ['#ffe66b', '#ff9be0', '#ff3d8b'], '#2a0018');
+  ctx.drawImage(Art.bit[0], 250, 14); Text.draw(ctx, String(G.save.wallet || 0), 262, 15, '#ffd84a');
+  panel(50, 32, 220, 84, '#46f0e0');
+  menuDraw(G.menu, 160);
+  const it = G.menu.items[G.menu.i].it;
+  panel(50, 122, 220, 40, '#ff6fae');
+  if (it) it.desc.forEach((l, i) => Text.draw(ctx, l, 160, 129 + i * 9, '#ffffff', 1, 'c'));
+  else Text.draw(ctx, 'BITS ARE BANKED WHEN YOU CLEAR A STAGE', 160, 133, '#b8b0e0', 1, 'c');
+  if (G.shopMsg) Text.draw(ctx, G.shopMsg, 160, 150, '#ffd84a', 1, 'c');
+  // shopkeeper: a friendly robot at the counter
+  const y = 136 + Math.round(Math.sin(G.frame * 0.1));
+  ctx.drawImage(Art.pip.idle.l, 286, y);
+  ctx.drawImage(Art.gift, 14, 142);
+}
 function transition(cb) { if (!G.fade) G.fade = { t: 0, cb, done: false }; }
 
 // ---------------------------------------------------------------- update
@@ -294,6 +358,7 @@ function update() {
       }
       break;
     case 'pause': menuUpdate(G.menu, taps); break;
+    case 'shop': G.titleX += 0.5; menuUpdate(G.menu, taps); if (Input.pressed.dash) goMap(); break;
     case 'clear':
       G.result.t++; updateParticles();
       if (G.result.t % 20 === 0 && G.result.t < 200) G.burst(Math.random() * VW + G.cam.x, Math.random() * 80 + G.cam.y, ['#ffd84a', '#ff5a6e', '#5ef0ff'][G.frame % 3], 16);
@@ -319,12 +384,13 @@ function updateMap(taps) {
   const P = Input.pressed, max = Math.min(G.save.cleared, STAGES.length - 1);
   let moved = 0;
   if (P.right) moved = 1; if (P.left) moved = -1;
-  let go = P.jump, opt = P.start;
+  let go = P.jump, opt = P.start, shop = P.dash;
   for (const t of taps) {
     if (t.y > 150 && t.x < 60) moved = -1;
     else if (t.y > 150 && t.x > 260) moved = 1;
     else if (t.y > 150 && t.x > 110 && t.x < 210) go = true;
     else if (t.y < 18 && t.x > 250) opt = true;
+    else if (t.y < 18 && t.x > 188) shop = true;
     else if (t.y > 112 && t.y < 140) { const i = Math.round((t.x - 32) / 32); if (i >= 0 && i <= max) { if (i === G.sel) go = true; else { G.sel = i; G.sfx('menu'); G.initWeather(STAGES[i].theme); } } }
   }
   if (moved) {
@@ -335,6 +401,7 @@ function updateMap(taps) {
   G.titleX += 0.5; G.updateWeather();
   if (go) { G.sfx('select'); const i = G.sel; transition(() => G.startStage(i)); }
   else if (opt) { G.state = 'options'; G.menu = optionsMenu(goMap); }
+  else if (shop) { G.sfx('select'); openShop(); }
 }
 
 function updateParticles() {
@@ -346,6 +413,7 @@ function updateParticles() {
 
 function updatePlay() {
   const r = G.run, L = G.level;
+  if (G.hitStop > 0) { G.hitStop--; return; }
   if (r.intro > 0) r.intro--;
   r.time++;
   G.player.update(G);
@@ -374,8 +442,14 @@ function updatePlay() {
   for (const b of G.bullets) { b.update(G); if (!b.dead && overlap(p, b)) { b.dead = true; G.hurt(); } }
   G.bullets = G.bullets.filter(b => !b.dead);
 
+  G.updateCrumbles();
+  const magnet = G.save.upg.magnet;
   for (const k of G.pickups) {
     k.update();
+    if (magnet && k.kind === 'bit') {
+      const dx = p.x + 4 - (k.x + 4), dy = p.y + 6 - (k.y + 4), d = Math.hypot(dx, dy);
+      if (d < 52) { k.x += dx / d * 2.6; k.y += dy / d * 2.6; }
+    }
     if (k.dead || !overlap(p, k)) continue;
     k.dead = true;
     if (k.kind === 'bit') { r.bits++; G.sfx('bit'); G.burst(k.x + 4, k.y + 4, '#ffd84a', 5); }
@@ -447,6 +521,10 @@ function drawLevel() {
       if (tx < L.w - 1 && !isSolid(L.tiles[ty * L.w + tx + 1])) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px + 15, py, 1, 16); }
     } else if (t === T_PLAT) ctx.drawImage(T.plat, px, py);
     else if (t === T_SPIKE) ctx.drawImage(T.spike, px, py);
+    else if (t === T_CRUMBLE) {
+      const c = G.crumbles.find(c => c.tx === tx && c.ty === ty && !c.gone);
+      ctx.drawImage(T.crumble, px + (c ? ((G.frame >> 1) % 2 ? 1 : -1) : 0), py);
+    }
     else {
       const b = G.bumps.find(b => b.tx === tx && b.ty === ty);
       if (b) py -= Math.sin((b.t / 8) * Math.PI) * 5;
@@ -472,10 +550,11 @@ function drawHUD() {
   ctx.fillStyle = 'rgba(8,4,20,.6)'; ctx.fillRect(0, 0, VW, 13);
   ctx.fillStyle = th.hud; ctx.globalAlpha = 0.5; ctx.fillRect(0, 13, VW, 1); ctx.globalAlpha = 1;
   for (let i = 0; i < r.maxHp; i++) ctx.drawImage(i < r.hp ? Art.heart : Art.heartEmpty, 4 + i * 9, 3);
-  ctx.drawImage(Art.bit[0], 40, 3);
-  Text.draw(ctx, 'x' + pad(r.bits, 3), 50, 4, '#ffd84a');
-  for (let i = 0; i < 3; i++) ctx.drawImage(r.tapes[i] ? Art.tape : Art.tapeEmpty, 84 + i * 14, 3);
-  Text.draw(ctx, G.level.stage.id === 'XX' ? 'BOSS' : G.level.stage.id, 140, 4, th.hud);
+  const bx = 6 + r.maxHp * 9;
+  ctx.drawImage(Art.bit[0], bx, 3);
+  Text.draw(ctx, 'x' + pad(r.bits, 3), bx + 10, 4, '#ffd84a');
+  for (let i = 0; i < 3; i++) ctx.drawImage(r.tapes[i] ? Art.tape : Art.tapeEmpty, bx + 32 + i * 14, 3);
+  Text.draw(ctx, G.level.stage.id === 'XX' ? 'BOSS' : G.level.stage.id, bx + 78, 4, th.hud);
   Text.draw(ctx, fmtTime(r.time), 272, 4, '#ffffff', 1, 'r');
   Text.draw(ctx, Input.isTouch ? '' : 'P', 316, 4, '#6a6290', 1, 'r');
   if (Input.isTouch) { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(286, 2, 30, 9); Text.draw(ctx, 'II', 301, 4, '#fff', 1, 'c'); }
@@ -550,7 +629,9 @@ function drawMap() {
   ctx.fillStyle = 'rgba(8,4,20,.6)'; ctx.fillRect(0, 0, VW, 16);
   Text.draw(ctx, 'STAGE SELECT', 6, 5, '#ffffff');
   const total = Object.values(G.save.tapes).reduce((a, t) => a + t.filter(Boolean).length, 0);
-  ctx.drawImage(Art.tape, 196, 4); Text.draw(ctx, total + '/24', 212, 5, '#ff9be0');
+  ctx.drawImage(Art.tape, 62, 4); Text.draw(ctx, total + '/24', 78, 5, '#ff9be0');
+  ctx.drawImage(Art.bit[0], 108, 4); Text.draw(ctx, String(G.save.wallet || 0), 118, 5, '#ffd84a');
+  ctx.fillStyle = 'rgba(255,216,74,.25)'; ctx.fillRect(190, 3, 60, 10); Text.draw(ctx, 'TOY SHOP', 220, 5, '#ffd84a', 1, 'c');
   ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(256, 3, 60, 10); Text.draw(ctx, 'OPTIONS', 286, 5, '#fff', 1, 'c');
 
   panel(40, 26, 240, 74, th.accent);
@@ -590,7 +671,7 @@ function drawMap() {
   Text.draw(ctx, 'PLAY', 160, 159, '#ffffff', 2, 'c');
   const ab = [];
   if (G.save.cleared >= 2) ab.push('DOUBLE JUMP'); if (G.save.cleared >= 4) ab.push('DASH');
-  Text.draw(ctx, ab.length ? 'CHIPS: ' + ab.join(' + ') : 'TIP: COLLECT CHIPS BY CLEARING WORLDS', 160, 103, '#8a82b0', 1, 'c');
+  Text.draw(ctx, ab.length ? 'CHIPS: ' + ab.join(' + ') : (Input.isTouch ? 'B: TOY SHOP' : 'X: TOY SHOP') + ' - CLEAR WORLDS FOR CHIPS', 160, 103, '#8a82b0', 1, 'c');
 }
 
 function drawClear() {
@@ -599,7 +680,7 @@ function drawClear() {
   if (t < 10) return;
   panel(70, 22, 180, 136, '#ffd84a');
   Text.draw(ctx, r.boss ? 'KRAMPUS.EXE DELETED!' : 'STAGE ' + r.id + ' CLEAR!', 160, 32, '#ffd84a', r.boss ? 1 : 2, 'c');
-  const rows = [['TIME', fmtTime(r.time) + (r.newBest ? ' NEW!' : '')], ['BITS', String(r.bits)], ['MIXTAPES', r.boss ? '-' : r.tapes + '/3'], ['RETRIES', String(r.deaths)]];
+  const rows = [['TIME', fmtTime(r.time) + (r.newBest ? ' NEW!' : '')], ['BITS BANKED', '+' + r.bits], ['MIXTAPES', r.boss ? '-' : r.tapes + '/3'], ['RETRIES', String(r.deaths)]];
   rows.forEach(([a, b], i) => {
     if (t < 25 + i * 12) return;
     Text.draw(ctx, a, 90, 56 + i * 14, '#b8b0e0');
@@ -680,6 +761,7 @@ function render() {
       break;
     case 'clear': drawLevel(); drawHUD(); drawClear(); break;
     case 'unlock': drawUnlock(); break;
+    case 'shop': drawShop(); break;
     case 'ending': drawEnding(); break;
   }
   if (G.state === 'pause' || G.state === 'play') G.lastBg = 'play';
