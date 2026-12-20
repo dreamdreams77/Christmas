@@ -101,6 +101,10 @@ const G = {
     this.level = L; this.enemies = []; this.pickups = []; this.props = []; this.bullets = []; this.parts = []; this.texts = []; this.bumps = [];
     const mh = 3 + (this.save.upg.hp1 ? 1 : 0) + (this.save.upg.hp2 ? 1 : 0);
     this.run = { index: i, bits: 0, tapes: [false, false, false], time: 0, deaths: 0, check: null, maxHp: mh, hp: mh, intro: 100 };
+    this.rec = []; this.ghost = null;
+    if (this.save.ghost !== false && !L.stage.boss) {
+      try { const g = JSON.parse(localStorage.getItem(SAVE_KEY + '_ghost_' + L.stage.id) || 'null'); if (g && g.d) this.ghost = g; } catch (e) { /* no ghost */ }
+    }
     this.crumbles = []; this.hitStop = 0; this.blinkT = 0; BLINK_PHASE = 0;
     for (const e of L.ents) {
       switch (e.t) {
@@ -207,7 +211,10 @@ const G = {
     const s = this.save, prevT = s.tapes[id] || [false, false, false];
     s.tapes[id] = prevT.map((v, i) => v || r.tapes[i]);
     const newBest = !s.best[id] || r.time < s.best[id];
-    if (newBest) s.best[id] = r.time;
+    if (newBest) {
+      s.best[id] = r.time;
+      if (this.rec && this.rec.length) try { localStorage.setItem(SAVE_KEY + '_ghost_' + id, JSON.stringify({ c: s.char || 'pip', d: this.rec })); } catch (e) { /* storage full or blocked */ }
+    }
     const order = 'CBAS';
     if (!s.ranks[id] || order.indexOf(rank) > order.indexOf(s.ranks[id])) s.ranks[id] = rank;
     const before = s.cleared;
@@ -216,7 +223,7 @@ const G = {
     s.wallet = (s.wallet || 0) + r.bits;
     if (s.midnight) this.award('midnight');
     this.writeSave();
-    this.result = { id, time: r.time, bits: r.bits, tapes, deaths: r.deaths, rank, newBest, unlock: before < s.cleared ? ABILITIES[s.cleared] : null, t: 0 };
+    this.result = { id, index: r.index, time: r.time, bits: r.bits, tapes, deaths: r.deaths, rank, newBest, unlock: before < s.cleared ? ABILITIES[s.cleared] : null, t: 0 };
     this.state = 'clear';
     this.checkTrophies();
   },
@@ -334,12 +341,13 @@ function optionsMenu(back) {
     { label: () => 'SOUND FX: ' + onoff(s.sfx), act: () => { s.sfx = !s.sfx; Sound.setOpt('sfx', s.sfx); G.writeSave(); } },
     ...(s.cleared >= MAIN_STAGES ? [{ label: () => 'MIDNIGHT MODE: ' + onoff(s.midnight), act: () => { s.midnight = !s.midnight; G.writeSave(); } }] : []),
     { label: 'TROPHIES', act: () => { G.trophyBack = back; G.state = 'trophies'; G.trophySel = 0; } },
+    { label: () => 'BEST-RUN GHOST: ' + onoff(s.ghost !== false), act: () => { s.ghost = s.ghost === false; G.writeSave(); } },
     { label: () => 'SOUND TEST: ' + SOUND_TEST[G.stIdx || 0][1], act: () => { G.stIdx = ((G.stIdx || 0) + 1) % SOUND_TEST.length; Sound.play(SOUND_TEST[G.stIdx][0]); } },
     { label: () => (G.eraseArm ? 'SURE? PICK AGAIN' : 'ERASE SAVE'), act: () => {
       if (!G.eraseArm) { G.eraseArm = true; return; }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } G.loadSave(); G.eraseArm = false; G.sel = 0; } },
     { label: 'BACK', act: () => { G.eraseArm = false; back(); } }
-  ], 58);
+  ], 54, { gap: 11 });
 }
 
 function goTitle() {
@@ -421,7 +429,7 @@ function drawToasts() {
   t.t++;
   const slide = Math.min(1, t.t / 12, (150 - t.t) / 12);
   const bar = (G.state === 'play' || G.state === 'pause') && (G.boss || (G.guardian && !G.guardian.dead && G.guardian.state !== 'sleep'));
-  const w = Math.max(110, Text.width(t.name) + 30), x = (VW - w) / 2, y = Math.round((bar ? 34 : 16) - (1 - slide) * 40);
+  const w = Math.max(110, Text.width(t.name) + 30), x = (VW - w) / 2, y = G.state === 'clear' ? Math.round(VH - 24 + (1 - slide) * 30) : Math.round((bar ? 34 : 16) - (1 - slide) * 40);
   panel(Math.round(x), y, w, 22, '#ffd84a');
   ctx.fillStyle = '#ffd84a'; ctx.fillRect(Math.round(x) + 6, y + 6, 7, 5); ctx.fillRect(Math.round(x) + 8, y + 11, 3, 3); ctx.fillRect(Math.round(x) + 7, y + 14, 5, 2);
   Text.draw(ctx, 'TROPHY GET!', Math.round(x) + 20, y + 4, '#ffd84a');
@@ -477,7 +485,8 @@ function update() {
     case 'clear':
       G.result.t++; updateParticles();
       if (G.result.t % 20 === 0 && G.result.t < 200) G.burst(Math.random() * VW + G.cam.x, Math.random() * 80 + G.cam.y, ['#ffd84a', '#ff5a6e', '#5ef0ff'][G.frame % 3], 16);
-      if (G.result.t > 50 && (P.jump || P.start || taps.length)) {
+      if (G.result.t > 50 && (P.dash || taps.some(t => t.x > 160 && t.y > 140)) && !G.result.boss) { const i = G.result.index; transition(() => G.startStage(i)); break; }
+      if (G.result.t > 50 && (P.jump || P.start || taps.some(t => !(t.x > 160 && t.y > 140)))) {
         const r = G.result;
         if (r.boss) transition(() => { G.state = 'ending'; G.endT = 0; Sound.play('end'); });
         else if (r.unlock) { G.state = 'unlock'; G.unlockT = 0; G.sfx('tape'); }
@@ -547,6 +556,10 @@ function updatePlay() {
   if (G.hitStop > 0) { G.hitStop--; return; }
   if (r.intro > 0) r.intro--;
   r.time++;
+  if (r.time % 2 === 0 && G.rec.length < 20000) {
+    const pl = G.player, f = pl.frame(), code = { idle: 0, run0: 1, run1: 2, run2: 3, run3: 4, jump: 5, fall: 6 }[f] || 0;
+    G.rec.push(Math.round(pl.x), Math.round(pl.y), code * 2 + (pl.face > 0 ? 1 : 0));
+  }
   G.player.update(G);
   if (G.state !== 'play') return;
   const p = G.player;
@@ -730,6 +743,16 @@ function drawLevel() {
   for (const o of G.props) if (vis(o)) o.draw(ctx, G, cx, cy);
   for (const k of G.pickups) if (vis(k)) k.draw(ctx, G, cx, cy);
   for (const e of G.enemies) if (vis(e)) e.draw(ctx, G, cx, cy);
+  if (G.ghost) {
+    const k = Math.floor(G.run.time / 2) * 3, d = G.ghost.d;
+    if (k + 2 < d.length) {
+      const names = ['idle', 'run0', 'run1', 'run2', 'run3', 'jump', 'fall'], code = d[k + 2];
+      const spr = (Art.chars[G.ghost.c] || Art.pip)[names[code >> 1]] || Art.pip.idle;
+      ctx.globalAlpha = 0.45;
+      ctx.drawImage(code & 1 ? spr.w : spr.wl, Math.round(d[k] + 4 - 6 - cx), Math.round(d[k + 1] + 12 - 14 - cy));
+      ctx.globalAlpha = 1;
+    }
+  }
   if (G.state !== 'dead') G.player.draw(ctx, G, cx, cy);
   for (const b of G.bullets) b.draw(ctx, G, cx, cy);
   for (const p of G.parts) { ctx.globalAlpha = Math.min(1, p.life / p.max * 1.5); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x - cx), Math.round(p.y - cy), p.s, p.s); }
@@ -772,12 +795,13 @@ function drawHUD() {
   if (r.intro > 0) {
     const a = Math.min(1, r.intro / 20);
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(8,4,20,.7)'; ctx.fillRect(0, 62, VW, 44);
-    ctx.fillStyle = th.accent; ctx.fillRect(0, 62, VW, 1); ctx.fillRect(0, 105, VW, 1);
+    ctx.fillStyle = 'rgba(8,4,20,.7)'; ctx.fillRect(0, 62, VW, 54);
+    ctx.fillStyle = th.accent; ctx.fillRect(0, 62, VW, 1); ctx.fillRect(0, 115, VW, 1);
     const st = G.level.stage;
     Text.draw(ctx, st.boss ? 'FINAL STAGE' : 'WORLD ' + st.id, 160, 68, th.hud, 1, 'c');
     Text.draw(ctx, th.name, 160, 78, '#ffffff', 2, 'c');
     Text.draw(ctx, th.tag, 160, 94, '#b8b0e0', 1, 'c');
+    if (!st.boss) Text.draw(ctx, 'S RANK: UNDER ' + fmtTime(G.level.w * 26).split('.')[0] + ', NO RETRIES, ALL 3 TAPES', 160, 105, '#ffd84a', 1, 'c');
     ctx.globalAlpha = 1;
   }
 }
@@ -954,7 +978,7 @@ function drawClear() {
     Text.draw(ctx, 'RANK', 120, 122, '#b8b0e0', 1, 'c');
     Text.draw(ctx, r.rank, 160, 132 - s * 2.5 + 10, { S: '#ffd84a', A: '#5ef0ff', B: '#7dff7a', C: '#ff9be0' }[r.rank], Math.round(s), 'c');
   }
-  if (t > 50 && G.frame % 60 < 40) Text.draw(ctx, 'PRESS A', 160, 148, '#ff3d8b', 1, 'c');
+  if (t > 50) { Text.draw(ctx, 'A: CONTINUE', 112, 148, G.frame % 60 < 40 ? '#ff3d8b' : '#b8b0e0', 1, 'c'); if (!r.boss) Text.draw(ctx, 'B: RETRY', 208, 148, '#5ef0ff', 1, 'c'); }
 }
 
 function drawUnlock() {
