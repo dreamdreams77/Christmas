@@ -426,7 +426,7 @@ class Boss {
     switch (this.state) {
       case 'intro':
         this.y = lerp(this.y, this.home, 0.05);
-        if (this.t > 90) this.set('float');
+        if (this.t > 200) this.set('float'); // the error-window intro plays meanwhile
         break;
       case 'float': {
         const sp = (fast ? 0.03 : 0.022) * (G.save.midnight ? 1.25 : 1);
@@ -464,7 +464,7 @@ class Boss {
       case 'dying':
         if (this.t % 6 === 0) { G.burst(this.x + Math.random() * this.w, this.y + Math.random() * this.h, ['#ff3d5a', '#ffd84a', '#fff'][this.t % 3], 10); G.sfx('boom'); G.shake(3); }
         this.y += 0.3;
-        if (this.t > 150) { this.dead = true; G.bossDefeated(); }
+        if (this.t > 230) { this.dead = true; G.bossDefeated(); }
         break;
     }
   }

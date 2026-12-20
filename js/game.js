@@ -34,6 +34,13 @@ const TROPHIES = [
   { id: 'midnight', name: 'MIDNIGHT RUNNER', desc: 'CLEAR A STAGE IN MIDNIGHT MODE' }
 ];
 
+const PAGES = [
+  ['PIP! THE LAST GIFT FELL INTO', 'THE GLITCH. FOLLOW IT! -HQ'],
+  ['GIFT SIGNAL IS AT THE MALL.', 'MIND THE MOVING WALKWAYS. -HQ'],
+  ['IT WENT UP TO THE ROOFTOPS.', 'RIDE THE FANS OVER WALLS. -HQ'],
+  ['YOU ARE ONLINE. BLOCKS BLINK', 'ON AND OFF. IT IS 11:59! -HQ']
+];
+
 const SHOP = [
   { id: 'hp1', name: 'EXTRA HEART', price: 60, desc: ['START EVERY STAGE WITH', 'ONE MORE HEART.'] },
   { id: 'magnet', name: 'BIT MAGNET', price: 90, desc: ['NEARBY BITS FLY', 'STRAIGHT TO YOU.'] },
@@ -112,6 +119,10 @@ const G = {
     if (L.stage.boss) { this.boss = new Boss(); this.enemies.push(this.boss); } else this.boss = null;
     this.cam.x = 0; this.cam.y = 12;
     this.initWeather(L.theme);
+    this.pager = null;
+    const firstOfWorld = { 0: 0, 2: 1, 4: 2, 6: 3 }[i];
+    this.save.seen = this.save.seen || {};
+    if (firstOfWorld !== undefined && !this.save.seen[i]) { this.save.seen[i] = true; this.writeSave(); this.pager = { lines: PAGES[firstOfWorld], t: -100 }; }
     Sound.play(THEMES[L.theme].song);
     this.state = 'play';
   },
@@ -559,6 +570,7 @@ function updatePlay() {
   G.bullets = G.bullets.filter(b => !b.dead);
 
   G.updateCrumbles();
+  if (G.pager) { G.pager.t++; if (G.pager.t === 1) G.sfx('check'); if (G.pager.t > 420) G.pager = null; }
   G.blinkT++;
   const ph = Math.floor(G.blinkT / 150) % 2;
   if (ph !== BLINK_PHASE) {
@@ -623,6 +635,7 @@ function updatePlay() {
 function drawBG(ti, camX, camY) {
   const B = Art.bg(ti);
   ctx.drawImage(B.sky, 0, 0);
+  if (ti === 0 || ti === 2) drawSkyLife(ti);
   for (const l of B.layers) {
     const ox = -((camX * l.f) % Art.BGW), oy = Math.round(-(camY - 12) * l.f * 0.5);
     let x = Math.floor(ox);
@@ -631,6 +644,30 @@ function drawBG(ti, camX, camY) {
   }
 }
 
+function drawSkyLife(ti) {
+  const f = G.frame;
+  // shooting star every few seconds
+  const ss = f % 260;
+  if (ss < 24) {
+    const sx = 40 + ((Math.floor(f / 260) * 97) % 220) + ss * 5, sy = 14 + ((Math.floor(f / 260) * 31) % 40) + ss * 2;
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = 'rgba(255,255,255,' + (1 - i / 8) * (1 - ss / 24) + ')'; ctx.fillRect(sx - i * 2.5, sy - i, 1, 1); }
+  }
+  // a sleigh and its reindeer cross the moon on Christmas Eve
+  if (ti === 0) {
+    const c = f % 1500;
+    if (c < 420) {
+      const x = 340 - c * 0.9, y = 30 + Math.sin(c / 30) * 5;
+      ctx.fillStyle = '#0b0a26';
+      for (let r = 0; r < 3; r++) {
+        const rx = x + r * 11, ry = y + Math.sin((c + r * 8) / 6) * 1;
+        ctx.fillRect(rx, ry, 7, 3); ctx.fillRect(rx - 1, ry - 2, 2, 2); ctx.fillRect(rx - 2, ry - 4, 1, 2); ctx.fillRect(rx, ry - 4, 1, 2);
+        ctx.fillRect(rx + (c % 8 < 4 ? 0 : 1), ry + 3, 1, 2); ctx.fillRect(rx + 5 + (c % 8 < 4 ? 1 : 0), ry + 3, 1, 2);
+        if (r === 0) { ctx.fillStyle = '#ff3d5a'; ctx.fillRect(rx - 2, ry - 1, 1, 1); ctx.fillStyle = '#0b0a26'; }
+      }
+      ctx.fillRect(x + 34, y, 1, 1); ctx.fillRect(x + 36, y - 2, 12, 5); ctx.fillRect(x + 35, y + 4, 15, 1); ctx.fillRect(x + 41, y - 5, 4, 3);
+    }
+  }
+}
 function drawLevel() {
   const L = G.level, th = L.theme, T = Art.tiles[th];
   const sx = G.shakeT > 0 ? (Math.random() - 0.5) * G.shakeT : 0, sy = G.shakeT > 0 ? (Math.random() - 0.5) * G.shakeT : 0;
@@ -725,6 +762,9 @@ function drawHUD() {
     ctx.fillStyle = '#1a1030'; ctx.fillRect(100, 25, 120, 5);
     ctx.fillStyle = '#ff3d5a'; ctx.fillRect(101, 26, 118 * Math.max(0, b.hp) / b.maxHp, 3);
   }
+  if (G.pager) drawPager();
+  if (G.boss && G.boss.state === 'intro') drawErrorWindow(G.boss.t);
+  if (G.boss && !G.boss.dead && G.boss.state === 'dying' && G.boss.t > 120) drawBlueScreen(G.boss.t - 120);
   if (r.intro > 0) {
     const a = Math.min(1, r.intro / 20);
     ctx.globalAlpha = a;
@@ -738,6 +778,52 @@ function drawHUD() {
   }
 }
 
+function drawPager() {
+  const p = G.pager;
+  if (p.t < 0) return;
+  const slide = Math.min(1, p.t / 15, (420 - p.t) / 15), x = 84, y = Math.round(VH - 44 * slide);
+  ctx.fillStyle = '#1a1030'; ctx.fillRect(x - 2, y - 2, 156, 44);
+  ctx.fillStyle = '#3a3550'; ctx.fillRect(x, y, 152, 40);
+  ctx.fillStyle = '#5a5570'; ctx.fillRect(x, y, 152, 2);
+  ctx.fillStyle = '#9bbc6f'; ctx.fillRect(x + 6, y + 6, 140, 26);
+  ctx.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 26; i += 2) ctx.fillRect(x + 6, y + 6 + i, 140, 1);
+  const shown = Math.floor(p.t / 1.5);
+  let n = 0;
+  p.lines.forEach((l, i) => { Text.draw(ctx, l.slice(0, Math.max(0, shown - n)), x + 10, y + 10 + i * 9, '#1e2a12', 1, 'l', null); n += l.length; });
+  ctx.fillStyle = G.frame % 30 < 15 ? '#ff3d5a' : '#5a1a2a'; ctx.fillRect(x + 140, y + 35, 4, 2);
+  Text.draw(ctx, 'PAGE', x + 6, y + 34, '#b8b0e0', 1, 'l', null);
+}
+function drawErrorWindow(t) {
+  if (t < 20) return;
+  const x = 70, y = 56, w = 180, h = 66;
+  ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 3, w, h);
+  ctx.fillStyle = '#c0c0c0'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
+  ctx.fillStyle = '#404040'; ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, h);
+  const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#000080'); g.addColorStop(1, '#1084d0');
+  ctx.fillStyle = g; ctx.fillRect(x + 3, y + 3, w - 6, 10);
+  Text.draw(ctx, 'KRAMPUS.EXE', x + 6, y + 6, '#ffffff', 1, 'l', null);
+  ctx.fillStyle = '#c0c0c0'; ctx.fillRect(x + w - 13, y + 4, 9, 8); Text.draw(ctx, 'X', x + w - 10, y + 5, '#000', 1, 'l', null);
+  // warning icon
+  ctx.fillStyle = '#ff0000'; ctx.beginPath(); ctx.arc(x + 18, y + 30, 8, 0, 7); ctx.fill();
+  Text.draw(ctx, 'X', x + 17, y + 28, '#ffffff', 1, 'l', null);
+  const lines = ['HO HO... NO.', 'THE LAST GIFT IS MINE NOW,', 'LITTLE TIN COURIER.'];
+  const shown = Math.floor((t - 20) / 2);
+  let n = 0;
+  lines.forEach((l, i) => { Text.draw(ctx, l.slice(0, Math.max(0, shown - n)), x + 32, y + 20 + i * 9, '#000000', 1, 'l', null); n += l.length; });
+  // OK button
+  ctx.fillStyle = '#000'; ctx.fillRect(x + 74, y + 50, 34, 12); ctx.fillStyle = '#c0c0c0'; ctx.fillRect(x + 74, y + 50, 33, 11);
+  ctx.fillStyle = '#fff'; ctx.fillRect(x + 74, y + 50, 33, 1); ctx.fillRect(x + 74, y + 50, 1, 11);
+  Text.draw(ctx, 'OK', x + 91, y + 53, '#000', 1, 'c', null);
+}
+function drawBlueScreen(t) {
+  ctx.fillStyle = '#0000aa'; ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = '#aaaaaa'; ctx.fillRect(130, 38, 60, 9);
+  Text.draw(ctx, 'KRAMPUS', 160, 40, '#0000aa', 1, 'c', null);
+  const lines = ['A FATAL EXCEPTION HAS OCCURRED IN', 'KRAMPUS.EXE. THE PROGRAM HAS BEEN', 'DELETED BY A SMALL TIN ROBOT.', '',
+    '* CHRISTMAS WILL NOW CONTINUE.', '* YOU WILL LOSE NO GIFTS.', '', 'RESTARTING CHRISTMAS ' + '.'.repeat(1 + Math.floor(t / 20) % 3) + (G.frame % 40 < 20 ? '_' : ' ')];
+  lines.forEach((l, i) => Text.draw(ctx, l, 36, 60 + i * 10, '#ffffff', 1, 'l', null));
+}
 function panel(x, y, w, h, accent) {
   ctx.fillStyle = 'rgba(10,6,28,.88)'; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = accent; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h);

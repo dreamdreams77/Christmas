@@ -12,6 +12,7 @@ Every sprite, tile, backdrop, song and sound effect is generated in code.
 |---|---|
 | ![Title screen](screenshots/title.png) | ![Neon Mall with the CRT filter](screenshots/mall.png) |
 | ![Tin Titan guardian](screenshots/guardian.png) | ![The Cybergrid](screenshots/cybergrid.png) |
+| ![KRAMPUS.EXE says hello](screenshots/boss.png) | |
 
 ## Play
 
@@ -48,6 +49,8 @@ Turn your phone sideways and tap **FULL** for the best view.
 - **A gimmick per world:** slippery snow in the Workshop, moving walkways in the Mall, updraft fans on the
   Rooftops and on/off blocks that swap every few seconds in the Cybergrid.
 - Chiptune soundtrack per world, with a Sound Test in Options (WebAudio pulse/triangle/noise channels).
+- Story beats: pager messages from HQ as you enter each world, an error-window greeting from the final boss
+  and a blue crash screen when it goes down. Shooting stars and a sleigh crossing the moon in the sky.
 - A foreground scenery layer in every world for extra depth.
 - Optional CRT filter with scanlines, bloom and the odd glitch.
 
