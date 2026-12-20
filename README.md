@@ -31,7 +31,9 @@ Turn your phone sideways and tap **FULL** for the best view.
   Bit Magnet, Lucky Ribbon (better gift blocks) and Turbo Sneakers.
 - Gift blocks, springs, crumbling blocks, checkpoint trees, stomp combos with impact pauses,
   walkers, flyers, hoppers and turrets.
-- Chiptune soundtrack per world (WebAudio pulse/triangle/noise channels).
+- **A gimmick per world:** slippery snow in the Workshop, moving walkways in the Mall, updraft fans on the
+  Rooftops and on/off blocks that swap every few seconds in the Cybergrid.
+- Chiptune soundtrack per world, with a Sound Test in Options (WebAudio pulse/triangle/noise channels).
 - Optional CRT filter with scanlines, bloom and the odd glitch.
 
 ## Files

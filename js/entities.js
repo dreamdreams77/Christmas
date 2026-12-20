@@ -7,7 +7,9 @@ function tileAt(L, tx, ty) {
   if (ty < 0 || ty >= L.h) return T_EMPTY;
   return L.tiles[ty * L.w + tx];
 }
-const isSolid = t => t === T_SOLID || t === T_GIFT || t === T_USED || t === T_CRUMBLE;
+let BLINK_PHASE = 0; // which set of on/off blocks is solid right now
+const isSolid = t => t === T_SOLID || t === T_GIFT || t === T_USED || t === T_CRUMBLE || t === T_CONV_L || t === T_CONV_R ||
+  (t === T_BLINK_A && BLINK_PHASE === 0) || (t === T_BLINK_B && BLINK_PHASE === 1);
 
 function moveX(L, e, dx) {
   e.x += dx; e.hitWall = 0;
@@ -110,6 +112,8 @@ class Player {
       const ty = Math.floor((this.y + this.h + 1) / TILE);
       for (let tx = Math.floor(this.x / TILE); tx <= Math.floor((this.x + this.w - 0.01) / TILE); tx++)
         if (tileAt(L, tx, ty) === T_CRUMBLE) G.crumble(tx, ty);
+      const under = tileAt(L, Math.floor((this.x + 4) / TILE), ty);
+      if (under === T_CONV_L) moveX(L, this, -0.75); else if (under === T_CONV_R) moveX(L, this, 0.75);
     }
     if (!wasGround && this.onGround) {
       this.sx = 1.25; this.sy = 0.8;
@@ -272,6 +276,29 @@ class Pickup {
       ctx.fillRect(x - 2, y - 2, 16, 12); ctx.globalAlpha = 1;
       ctx.drawImage(Art.tape, x, y);
     }
+  }
+}
+class Fan {
+  constructor(x, y) { this.x = x; this.y = y; this.w = 16; this.h = 16; this.kind = 'fan'; this.t = 0; this.reach = 120; }
+  update(G) {
+    this.t++;
+    const p = G.player, cx = p.x + 4;
+    if (cx > this.x - 2 && cx < this.x + 18 && p.y + p.h > this.y - this.reach && p.y < this.y + 4) {
+      p.vy = Math.max(p.vy - 0.62, -3.4);
+      if (p.vy < 0) { p.airJumps = Math.max(p.airJumps, G.save.cleared >= 2 ? 1 : 0); p.canDash = true; }
+    }
+    if (this.t % 4 === 0) G.part(this.x + 2 + Math.random() * 12, this.y, (Math.random() - 0.5) * 0.3, -2 - Math.random() * 1.5, 'rgba(220,220,255,.5)', 40, 0);
+  }
+  draw(ctx, G, cx, cy) {
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
+    ctx.globalAlpha = 0.08; ctx.fillStyle = '#e0ccff'; ctx.fillRect(x + 1, y - this.reach, 14, this.reach); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#1a1030'; ctx.fillRect(x, y + 6, 16, 10);
+    ctx.fillStyle = '#5a5f78'; ctx.fillRect(x + 1, y + 7, 14, 8);
+    ctx.fillStyle = '#cfd3e0'; ctx.fillRect(x + 1, y + 7, 14, 1);
+    const f = Math.floor(this.t / 2) % 3;
+    ctx.fillStyle = '#1a1030';
+    for (let i = 0; i < 4; i++) ctx.fillRect(x + 2 + ((i * 4 + f) % 12), y + 9, 2, 5);
+    ctx.fillStyle = '#ffb36b'; ctx.fillRect(x + 7, y + 10, 2, 2);
   }
 }
 class Spring {

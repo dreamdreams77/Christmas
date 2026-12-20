@@ -2,11 +2,13 @@
 // so every stage is the same each time you play it.
 'use strict';
 
-const T_EMPTY = 0, T_SOLID = 1, T_PLAT = 2, T_SPIKE = 3, T_GIFT = 4, T_USED = 5, T_CRUMBLE = 6;
+const T_EMPTY = 0, T_SOLID = 1, T_PLAT = 2, T_SPIKE = 3, T_GIFT = 4, T_USED = 5, T_CRUMBLE = 6, T_CONV_L = 7, T_CONV_R = 8, T_BLINK_A = 9, T_BLINK_B = 10;
 const MAP_H = 12;
 
 // Legend: # solid  = one-way  ^ spikes  ? gift block  x crumbling block  o bit  T tape  H heart
 //         w walker  f flyer  s turret  h hopper  S spring  C checkpoint  G goal  P start
+//         < > moving walkway (mall)  V updraft fan (rooftops)  a b on/off blocks (cybergrid)
+// th: limits a chunk to certain worlds (theme index)
 const CHUNKS = {
   start: { d: 0, rows: ['................', '................', '................', '................', '................', '................',
     '................', '................', '................', '..P.............', '################', '################'] },
@@ -56,6 +58,18 @@ const CHUNKS = {
     '................', '.....xxx........', '................', '..xxx...........', '##^^^^^^^^^^^^##', '################'] },
   hopfield: { d: 2, rows: ['................', '................', '................', '.......T........', '......===.......', '................',
     '..........ooo...', '................', '...?......===...', '.....h.......h..', '################', '################'] },
+  escalators: { d: 2, th: [1], rows: ['................', '................', '................', '............T...', '...........===..', '................',
+    '..........ooo...', '................', '....>>>>>>>>....', '................', '##<<<<<<<<<<<<##', '################'] },
+  walkwaygap: { d: 3, th: [1], rows: ['................', '................', '................', '................', '.......T........', '........f.......',
+    '......oooo......', '................', '................', '................', '###<<<<..<<<<###', '###<<<<..<<<<###'] },
+  updraft: { d: 2, th: [2], rows: ['................', '.....T..........', '................', '.......##.......', '.......##.......', '.......##.......',
+    '.......##.......', '.......##.......', '.......##.......', '.....V.##.......', '################', '################'] },
+  ventgap: { d: 3, th: [2], rows: ['................', '................', '................', '........T.......', '................', '......oooo......',
+    '................', '................', '................', '.....V....V.....', '###..#....#..###', '###..#....#..###'] },
+  blinkbridge: { d: 2, th: [3], rows: ['................', '................', '................', '........T.......', '................', '......bbbb......',
+    '....ooo..ooo....', '................', '................', '..aaabbbaaabbb..', '##............##', '##............##'] },
+  blinktower: { d: 3, th: [3], rows: ['................', '................', '..........T.....', '.........aaa....', '................', '......bbb.......',
+    '................', '...aaa..........', '................', '................', '##^^^^^^^^^^^^##', '################'] },
   boss: { d: 0, rows: [
     '################################', '#..............................#', '#..............................#', '#..............................#',
     '#............======............#', '#..............................#', '#..............................#', '#....====..............====....#',
@@ -65,8 +79,8 @@ const CHUNKS = {
 const STAGES = [
   { id: '1-1', theme: 0, seed: 101, diff: [1, 1, 1, 1, 1, 1] },
   { id: '1-2', theme: 0, seed: 102, diff: [1, 1, 2, 1, 2, 1, 2] },
-  { id: '2-1', theme: 1, seed: 201, diff: [1, 2, 1, 2, 1, 2, 2] },
-  { id: '2-2', theme: 1, seed: 202, diff: [2, 1, 2, 3, 2, 1, 2, 2] },
+  { id: '2-1', theme: 1, seed: 201, feature: 'escalators', diff: [1, 2, 1, 2, 1, 2, 2] },
+  { id: '2-2', theme: 1, seed: 202, feature: 'walkwaygap', diff: [2, 1, 2, 3, 2, 1, 2, 2] },
   { id: '3-1', theme: 2, seed: 301, diff: [2, 2, 1, 3, 2, 2, 3, 2] },
   { id: '3-2', theme: 2, seed: 302, diff: [2, 3, 2, 2, 3, 2, 3, 2] },
   { id: '4-1', theme: 3, seed: 401, diff: [2, 3, 2, 3, 2, 3, 3, 2, 3] },
@@ -79,13 +93,14 @@ function buildStage(index) {
   let parts;
   if (st.boss) parts = [CHUNKS.boss.rows];
   else {
-    const pool = d => Object.keys(CHUNKS).filter(k => CHUNKS[k].d === d);
+    const pool = d => Object.keys(CHUNKS).filter(k => CHUNKS[k].d === d && (!CHUNKS[k].th || CHUNKS[k].th.includes(st.theme)));
     const used = new Set(), list = [];
     st.diff.forEach(d => {
       let opts = pool(d).filter(k => !used.has(k));
       if (!opts.length) opts = pool(d);
       const k = R.pick(opts); used.add(k); list.push(CHUNKS[k].rows);
     });
+    if (st.feature) list[list.length - 2] = CHUNKS[st.feature].rows; // each world shows off its gimmick
     const mid = Math.floor(list.length / 2);
     parts = [CHUNKS.start.rows, ...list.slice(0, mid), CHUNKS.check.rows, ...list.slice(mid), CHUNKS.goal.rows];
   }
@@ -110,6 +125,11 @@ function buildStage(index) {
       case '^': tiles[y * w + x] = T_SPIKE; break;
       case '?': tiles[y * w + x] = T_GIFT; break;
       case 'x': tiles[y * w + x] = T_CRUMBLE; break;
+      case '<': tiles[y * w + x] = T_CONV_L; break;
+      case '>': tiles[y * w + x] = T_CONV_R; break;
+      case 'a': tiles[y * w + x] = T_BLINK_A; break;
+      case 'b': tiles[y * w + x] = T_BLINK_B; break;
+      case 'V': ents.push({ t: 'fan', x: px, y: py }); break;
       case 'h': ents.push({ t: 'hopper', x: px, y: py }); break;
       case 'P': ents.push({ t: 'start', x: px, y: py }); break;
       case 'G': ents.push({ t: 'goal', x: px, y: py }); break;

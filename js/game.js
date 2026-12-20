@@ -8,6 +8,9 @@ const ABILITIES = {
   6: { name: 'GRID KEY', lines: ['THE GATE TO THE CYBERGRID', 'IS OPEN. KRAMPUS.EXE', 'WAITS AT MIDNIGHT...'] }
 };
 
+const SOUND_TEST = [['title', 'TITLE'], ['map', 'STAGE SELECT'], ['w1', 'FROSTBYTE'], ['w2', 'NEON MALL'], ['w3', 'ROOFTOPS'],
+  ['w4', 'CYBERGRID'], ['boss', 'KRAMPUS.EXE'], ['end', 'ENDING']];
+
 const SHOP = [
   { id: 'hp1', name: 'EXTRA HEART', price: 60, desc: ['START EVERY STAGE WITH', 'ONE MORE HEART.'] },
   { id: 'magnet', name: 'BIT MAGNET', price: 90, desc: ['NEARBY BITS FLY', 'STRAIGHT TO YOU.'] },
@@ -45,13 +48,14 @@ const G = {
     this.level = L; this.enemies = []; this.pickups = []; this.props = []; this.bullets = []; this.parts = []; this.texts = []; this.bumps = [];
     const mh = 3 + (this.save.upg.hp1 ? 1 : 0) + (this.save.upg.hp2 ? 1 : 0);
     this.run = { index: i, bits: 0, tapes: [false, false, false], time: 0, deaths: 0, check: null, maxHp: mh, hp: mh, intro: 100 };
-    this.crumbles = []; this.hitStop = 0;
+    this.crumbles = []; this.hitStop = 0; this.blinkT = 0; BLINK_PHASE = 0;
     for (const e of L.ents) {
       switch (e.t) {
         case 'start': this.player = new Player(e.x, e.y); this.run.check = { x: e.x, y: e.y }; break;
         case 'goal': this.props.push(new Goal(e.x, e.y)); break;
         case 'check': this.props.push(new Checkpoint(e.x, e.y)); break;
         case 'spring': this.props.push(new Spring(e.x, e.y)); break;
+        case 'fan': this.props.push(new Fan(e.x, e.y)); break;
         case 'bit': case 'heart': case 'tape': this.pickups.push(new Pickup(e.t, e.x, e.y, e.n)); break;
         case 'walker': this.enemies.push(new Walker(e.x, e.y)); break;
         case 'flyer': this.enemies.push(new Flyer(e.x, e.y)); break;
@@ -259,6 +263,7 @@ function optionsMenu(back) {
     { label: () => 'CRT FILTER: ' + onoff(s.crt), act: () => { s.crt = !s.crt; G.writeSave(); } },
     { label: () => 'MUSIC: ' + onoff(s.music), act: () => { s.music = !s.music; Sound.setOpt('music', s.music); G.writeSave(); } },
     { label: () => 'SOUND FX: ' + onoff(s.sfx), act: () => { s.sfx = !s.sfx; Sound.setOpt('sfx', s.sfx); G.writeSave(); } },
+    { label: () => 'SOUND TEST: ' + SOUND_TEST[G.stIdx || 0][1], act: () => { G.stIdx = ((G.stIdx || 0) + 1) % SOUND_TEST.length; Sound.play(SOUND_TEST[G.stIdx][0]); } },
     { label: () => (G.eraseArm ? 'SURE? PICK AGAIN' : 'ERASE SAVE'), act: () => {
       if (!G.eraseArm) { G.eraseArm = true; return; }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } G.loadSave(); G.eraseArm = false; G.sel = 0; } },
@@ -281,7 +286,7 @@ function goMap() {
   G.initWeather(STAGES[G.sel].theme);
 }
 function openPause() {
-  G.state = 'pause'; G.sfx('pause');
+  G.state = 'pause'; G.sfx('pause'); if (G.level) Sound.play(THEMES[G.level.theme].song);
   G.menu = Menu([
     { label: 'RESUME', act: () => { G.state = 'play'; } },
     { label: 'RESTART STAGE', act: () => transition(() => G.startStage(G.run.index)) },
@@ -443,6 +448,18 @@ function updatePlay() {
   G.bullets = G.bullets.filter(b => !b.dead);
 
   G.updateCrumbles();
+  G.blinkT++;
+  const ph = Math.floor(G.blinkT / 150) % 2;
+  if (ph !== BLINK_PHASE) {
+    BLINK_PHASE = ph; G.sfx('menu');
+    // if a block just appeared inside the player, lift them on top of it
+    for (let k = 0; k < 2; k++) {
+      const ty = Math.floor((p.y + p.h - 1) / TILE);
+      let hit = false;
+      for (let tx = Math.floor(p.x / TILE); tx <= Math.floor((p.x + p.w - 0.01) / TILE); tx++) if (isSolid(tileAt(L, tx, ty))) hit = true;
+      if (hit) { p.y = ty * TILE - p.h; p.vy = 0; }
+    }
+  }
   const magnet = G.save.upg.magnet;
   for (const k of G.pickups) {
     k.update();
@@ -521,7 +538,32 @@ function drawLevel() {
       if (tx < L.w - 1 && !isSolid(L.tiles[ty * L.w + tx + 1])) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px + 15, py, 1, 16); }
     } else if (t === T_PLAT) ctx.drawImage(T.plat, px, py);
     else if (t === T_SPIKE) ctx.drawImage(T.spike, px, py);
-    else if (t === T_CRUMBLE) {
+    else if (t === T_CONV_L || t === T_CONV_R) {
+      ctx.drawImage(T.mid[v], px, py);
+      ctx.fillStyle = '#1a1030'; ctx.fillRect(px, py, 16, 6);
+      ctx.fillStyle = '#3a2a5a'; ctx.fillRect(px, py + 1, 16, 4);
+      const d = t === T_CONV_R ? 1 : -1, off = ((G.frame >> 1) * d) & 7;
+      ctx.fillStyle = THEMES[th].accent;
+      for (let k = -8; k < 24; k += 8) {
+        const ax = px + k + off;
+        if (ax < px - 1 || ax > px + 13) continue;
+        ctx.fillRect(ax + (d > 0 ? 0 : 2), py + 2, 1, 1); ctx.fillRect(ax + 1, py + 3, 1, 1); ctx.fillRect(ax + (d > 0 ? 0 : 2), py + 4, 1, 1);
+      }
+      ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(px, py + 1, 16, 1);
+    } else if (t === T_BLINK_A || t === T_BLINK_B) {
+      const on = isSolid(t), warn = on && (G.blinkT % 150) > 115 && (G.frame >> 2) % 2;
+      const col = t === T_BLINK_A ? '#ff3d8b' : '#39a0ff';
+      if (on && !warn) {
+        ctx.fillStyle = col; ctx.fillRect(px, py, 16, 16);
+        ctx.fillStyle = '#1a1030'; ctx.fillRect(px + 2, py + 2, 12, 12);
+        ctx.fillStyle = col; ctx.fillRect(px + 4, py + 4, 8, 8);
+        ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(px, py, 16, 1);
+      } else {
+        ctx.strokeStyle = col; ctx.globalAlpha = warn ? 0.8 : 0.35;
+        ctx.setLineDash && ctx.setLineDash([2, 2]); ctx.strokeRect(px + 0.5, py + 0.5, 15, 15); ctx.setLineDash && ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
+    } else if (t === T_CRUMBLE) {
       const c = G.crumbles.find(c => c.tx === tx && c.ty === ty && !c.gone);
       ctx.drawImage(T.crumble, px + (c ? ((G.frame >> 1) % 2 ? 1 : -1) : 0), py);
     }
@@ -747,7 +789,7 @@ function render() {
       if (G.level && G.lastBg === 'play') { drawLevel(); drawHUD(); }
       else drawBG(0, G.titleX * 2, 12);
       ctx.fillStyle = 'rgba(8,4,20,.7)'; ctx.fillRect(0, 0, VW, VH);
-      panel(80, 46, 160, 90, '#5ef0ff');
+      panel(70, 46, 180, 100, '#5ef0ff');
       Text.draw(ctx, 'OPTIONS', 160, 54, '#5ef0ff', 1, 'c');
       menuDraw(G.menu, 160);
       break;
