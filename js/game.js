@@ -37,6 +37,7 @@ const G = {
 
   // ------------------------------------------------------------ helpers used by entities
   sfx(n) { Sound.sfx(n); },
+  get spd() { return this.save.midnight ? 1.4 : 1; },
   shake(n) { this.shakeT = Math.max(this.shakeT, n); },
   part(x, y, vx, vy, c, life, g = 0.05, s = 1) { if (this.parts.length < 400) this.parts.push({ x, y, vx, vy, c, life, max: life, g, s }); },
   burst(x, y, c, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 7, sp = 0.5 + Math.random() * 2; this.part(x, y, Math.cos(a) * sp, Math.sin(a) * sp, c, 18 + Math.random() * 14, 0.04, Math.random() < 0.3 ? 2 : 1); } },
@@ -271,12 +272,13 @@ function optionsMenu(back) {
     { label: () => 'CRT FILTER: ' + onoff(s.crt), act: () => { s.crt = !s.crt; G.writeSave(); } },
     { label: () => 'MUSIC: ' + onoff(s.music), act: () => { s.music = !s.music; Sound.setOpt('music', s.music); G.writeSave(); } },
     { label: () => 'SOUND FX: ' + onoff(s.sfx), act: () => { s.sfx = !s.sfx; Sound.setOpt('sfx', s.sfx); G.writeSave(); } },
+    ...(s.cleared >= STAGES.length ? [{ label: () => 'MIDNIGHT MODE: ' + onoff(s.midnight), act: () => { s.midnight = !s.midnight; G.writeSave(); } }] : []),
     { label: () => 'SOUND TEST: ' + SOUND_TEST[G.stIdx || 0][1], act: () => { G.stIdx = ((G.stIdx || 0) + 1) % SOUND_TEST.length; Sound.play(SOUND_TEST[G.stIdx][0]); } },
     { label: () => (G.eraseArm ? 'SURE? PICK AGAIN' : 'ERASE SAVE'), act: () => {
       if (!G.eraseArm) { G.eraseArm = true; return; }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } G.loadSave(); G.eraseArm = false; G.sel = 0; } },
     { label: 'BACK', act: () => { G.eraseArm = false; back(); } }
-  ], 70);
+  ], 58);
 }
 
 function goTitle() {
@@ -289,7 +291,7 @@ function goTitle() {
 }
 function goStory() { G.state = 'story'; G.storyT = 0; Sound.play('map'); }
 function goMap() {
-  G.state = 'map'; Sound.play('map');
+  G.state = 'map'; Sound.play('map'); G.texts = [];
   G.sel = clamp(G.sel, 0, Math.min(G.save.cleared, STAGES.length - 1));
   G.initWeather(STAGES[G.sel].theme);
 }
@@ -371,6 +373,7 @@ function update() {
       }
       break;
     case 'pause': menuUpdate(G.menu, taps); break;
+    case 'bonus': updateBonus(taps); break;
     case 'shop': G.titleX += 0.5; menuUpdate(G.menu, taps); if (Input.pressed.dash) goMap(); break;
     case 'clear':
       G.result.t++; updateParticles();
@@ -397,13 +400,14 @@ function updateMap(taps) {
   const P = Input.pressed, max = Math.min(G.save.cleared, STAGES.length - 1);
   let moved = 0;
   if (P.right) moved = 1; if (P.left) moved = -1;
-  let go = P.jump, opt = P.start, shop = P.dash;
+  let go = P.jump, opt = P.start, shop = P.dash, ride = P.up;
   for (const t of taps) {
     if (t.y > 150 && t.x < 60) moved = -1;
     else if (t.y > 150 && t.x > 260) moved = 1;
     else if (t.y > 150 && t.x > 110 && t.x < 210) go = true;
     else if (t.y < 18 && t.x > 250) opt = true;
     else if (t.y < 18 && t.x > 188) shop = true;
+    else if (t.y < 18 && t.x > 140) ride = true;
     else if (t.y > 112 && t.y < 140) { const i = Math.round((t.x - 32) / 32); if (i >= 0 && i <= max) { if (i === G.sel) go = true; else { G.sel = i; G.sfx('menu'); G.initWeather(STAGES[i].theme); } } }
   }
   if (moved) {
@@ -412,9 +416,14 @@ function updateMap(taps) {
     else G.sfx('bump');
   }
   G.titleX += 0.5; G.updateWeather();
+  for (const t of G.texts) t.life--; G.texts = G.texts.filter(t => t.life > 0);
   if (go) { G.sfx('select'); const i = G.sel; transition(() => G.startStage(i)); }
   else if (opt) { G.state = 'options'; G.menu = optionsMenu(goMap); }
   else if (shop) { G.sfx('select'); openShop(); }
+  else if (ride) {
+    if (bonusUnlocked()) { G.sfx('select'); transition(startBonus); }
+    else { G.sfx('bump'); G.popText(160, 20, 'FIND ' + BONUS_TAPES + ' MIXTAPES TO UNLOCK', '#ff9be0'); }
+  }
 }
 
 function updateParticles() {
@@ -689,6 +698,10 @@ function drawMap() {
   const total = Object.values(G.save.tapes).reduce((a, t) => a + t.filter(Boolean).length, 0);
   ctx.drawImage(Art.tape, 62, 4); Text.draw(ctx, total + '/24', 78, 5, '#ff9be0');
   ctx.drawImage(Art.bit[0], 108, 4); Text.draw(ctx, String(G.save.wallet || 0), 118, 5, '#ffd84a');
+  const ru = bonusUnlocked();
+  ctx.fillStyle = ru ? 'rgba(94,240,255,.25)' : 'rgba(255,255,255,.06)'; ctx.fillRect(142, 3, 44, 10);
+  Text.draw(ctx, ru ? 'SLEIGH' : 'LOCKED', 164, 5, ru ? '#9fe3ff' : '#6a6290', 1, 'c');
+  for (const t of G.texts) { Text.draw(ctx, t.txt, t.x, t.y + 10, t.c, 1, 'c'); }
   ctx.fillStyle = 'rgba(255,216,74,.25)'; ctx.fillRect(190, 3, 60, 10); Text.draw(ctx, 'TOY SHOP', 220, 5, '#ffd84a', 1, 'c');
   ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(256, 3, 60, 10); Text.draw(ctx, 'OPTIONS', 286, 5, '#fff', 1, 'c');
 
@@ -729,7 +742,7 @@ function drawMap() {
   Text.draw(ctx, 'PLAY', 160, 159, '#ffffff', 2, 'c');
   const ab = [];
   if (G.save.cleared >= 2) ab.push('DOUBLE JUMP'); if (G.save.cleared >= 4) ab.push('DASH');
-  Text.draw(ctx, ab.length ? 'CHIPS: ' + ab.join(' + ') : (Input.isTouch ? 'B: TOY SHOP' : 'X: TOY SHOP') + ' - CLEAR WORLDS FOR CHIPS', 160, 103, '#8a82b0', 1, 'c');
+  Text.draw(ctx, ab.length ? 'CHIPS: ' + ab.join(' + ') : (Input.isTouch ? 'B: TOY SHOP' : 'X: TOY SHOP') + ' - UP: SLEIGH RIDE', 160, 103, '#8a82b0', 1, 'c');
 }
 
 function drawClear() {
@@ -805,8 +818,8 @@ function render() {
       if (G.level && G.lastBg === 'play') { drawLevel(); drawHUD(); }
       else drawBG(0, G.titleX * 2, 12);
       ctx.fillStyle = 'rgba(8,4,20,.7)'; ctx.fillRect(0, 0, VW, VH);
-      panel(70, 46, 180, 100, '#5ef0ff');
-      Text.draw(ctx, 'OPTIONS', 160, 54, '#5ef0ff', 1, 'c');
+      panel(70, 40, 180, 116, '#5ef0ff');
+      Text.draw(ctx, 'OPTIONS', 160, 46, '#5ef0ff', 1, 'c');
       menuDraw(G.menu, 160);
       break;
     case 'play': case 'dead': drawLevel(); drawHUD(); break;
@@ -820,6 +833,7 @@ function render() {
     case 'clear': drawLevel(); drawHUD(); drawClear(); break;
     case 'unlock': drawUnlock(); break;
     case 'shop': drawShop(); break;
+    case 'bonus': drawBonus(); break;
     case 'ending': drawEnding(); break;
   }
   if (G.state === 'pause' || G.state === 'play') G.lastBg = 'play';

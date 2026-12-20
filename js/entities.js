@@ -175,7 +175,7 @@ class Walker {
     const L = G.level;
     this.t++;
     this.vy = Math.min(this.vy + 0.3, 5);
-    moveX(L, this, this.vx);
+    moveX(L, this, this.vx * G.spd);
     if (this.hitWall) this.vx = -this.hitWall * 0.5;
     moveY(L, this, this.vy);
     if (this.onGround) { // turn at ledges
@@ -195,7 +195,7 @@ class Flyer {
   update(G) {
     this.t++;
     const p = G.player, dx = p.x - this.x;
-    if (Math.abs(dx) < 130) this.vx = lerp(this.vx, sign(dx) * 0.55, 0.03); else this.vx *= 0.95;
+    if (Math.abs(dx) < 130) this.vx = lerp(this.vx, sign(dx) * 0.55 * G.spd, 0.03); else this.vx *= 0.95;
     this.x += this.vx;
     this.y = this.by + Math.sin(this.t * 0.05) * 14;
   }
@@ -210,7 +210,7 @@ class Turret {
     const p = G.player, dx = p.x - this.x;
     this.face = dx > 0 ? 1 : -1;
     if (Math.abs(dx) < 170 && Math.abs(p.y - this.y) < 70 && --this.t <= 0) {
-      this.t = 110;
+      this.t = G.save.midnight ? 70 : 110;
       G.bullets.push(new Bullet(this.x + 6 + this.face * 8, this.y + 4, this.face * 1.7, 0));
       G.sfx('shoot');
     }
@@ -298,7 +298,7 @@ class Guardian {
       case 'roar': this.vx = 0; if (this.t > 50) this.set('walk'); break;
       case 'walk':
         if (this.t % 40 === 1) this.face = p.x > this.x ? 1 : -1;
-        this.vx = this.face * this.speed * (angry ? 1.4 : 1);
+        this.vx = this.face * this.speed * (angry ? 1.4 : 1) * G.spd;
         if (this.t > (angry ? 110 : 150)) this.set('crouch');
         break;
       case 'crouch': this.vx = 0; if (this.t > 28) { this.face = p.x > this.x ? 1 : -1; this.vy = -7; this.vx = this.face * 1.6; this.set('air'); } break;
@@ -429,7 +429,7 @@ class Boss {
         if (this.t > 90) this.set('float');
         break;
       case 'float': {
-        const sp = fast ? 0.03 : 0.022;
+        const sp = (fast ? 0.03 : 0.022) * (G.save.midnight ? 1.25 : 1);
         this.x = cxA - this.w / 2 + Math.sin(this.t * sp) * 150;
         this.y = this.home + Math.sin(this.t * sp * 2) * 8;
         if (--this.shot <= 0) {

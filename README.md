@@ -28,6 +28,9 @@ Turn your phone sideways and tap **FULL** for the best view.
 - **Chips that change how you play:** Rocket Boots (double jump) after World 1, Turbo Chip (dash) after
   World 2. High-up tapes in early stages need them, so old stages are worth replaying.
 - **24 hidden mixtapes**, 3 per stage, plus best times and S/A/B/C ranks per stage.
+- **Sleigh Ride bonus round:** find 6 mixtapes to unlock a 60-second flight over the rooftops on a rocket
+  sleigh. Dodge chimneys and icicles, grab bits for the Toy Shop, beat your best.
+- **Midnight Mode:** beat the game to unlock a harder replay with faster enemies (toggle in Options).
 - **Toy Shop:** bits you collect are banked when you clear a stage. Spend them on Extra Heart, Mega Heart,
   Bit Magnet, Lucky Ribbon (better gift blocks) and Turbo Sneakers.
 - Gift blocks, springs, crumbling blocks, checkpoint trees, stomp combos with impact pauses,
@@ -48,3 +51,4 @@ Turn your phone sideways and tap **FULL** for the best view.
 - `js/levels.js` – level chunks and stage list
 - `js/entities.js` – player, enemies, pickups, boss
 - `js/game.js` – game states, rendering, saving
+- `js/bonus.js` – the Sleigh Ride bonus round
