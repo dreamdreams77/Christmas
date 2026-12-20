@@ -254,13 +254,14 @@ const Art = (() => {
     if (k === 'frost') {
       grad(['#060a24', '#1a1450', '#3e2a74', '#5a3a86']);
       stars(s, R, 90, 110);
-      for (let b = 0; b < 3; b++) { // aurora
-        s.globalAlpha = 0.07;
-        for (let i = 0; i < 18; i++) {
+      for (let b = 0; b < 3; b++) { // aurora: soft curtains of light
+        for (let i = 0; i < 14; i++) {
+          s.globalAlpha = 0.05 * (1 - i / 14);
           s.fillStyle = b === 1 ? '#8affc8' : '#5ef0d0';
-          s.beginPath();
-          for (let xx = 0; xx <= VW; xx += 8) s.lineTo(xx, 30 + b * 14 + Math.sin(xx / 40 + b * 2) * 10 + i);
-          s.lineTo(VW, 0); s.lineTo(0, 0); s.fill();
+          for (let xx = 0; xx <= VW; xx += 2) {
+            const y = 26 + b * 16 + Math.sin(xx / 40 + b * 2) * 10;
+            s.fillRect(xx, y - i * 1.5, 2, 3 + i * 1.5);
+          }
         }
       }
       s.globalAlpha = 1;
@@ -319,14 +320,14 @@ const Art = (() => {
         }
         layers.push({ c: a, f: 0.1 });
         const [f, fx] = layerCanvas();
-        fx.fillStyle = '#f2c0e6'; fx.fillRect(0, 96, BGW, 84);
-        fx.fillStyle = '#ffe0f6'; fx.fillRect(0, 96, BGW, 3);
+        fx.fillStyle = '#b77fc0'; fx.fillRect(0, 96, BGW, 84);
+        fx.fillStyle = '#e0a8e0'; fx.fillRect(0, 96, BGW, 3);
         fx.fillStyle = '#c48ad8'; fx.fillRect(0, 99, BGW, 2);
         for (let bx = 0; bx < BGW; bx += 64) {
-          fx.fillStyle = '#7a4aa8'; fx.fillRect(bx + 10, 116, 44, 64);
+          fx.fillStyle = '#5e3590'; fx.fillRect(bx + 10, 116, 44, 64);
           fx.beginPath(); fx.arc(bx + 32, 116, 22, Math.PI, 0); fx.fill();
           fx.fillStyle = '#3a1a5e'; fx.fillRect(bx + 14, 120, 36, 60);
-          fx.fillStyle = '#ffffff'; fx.fillRect(bx, 104, 6, 76); fx.fillStyle = '#e0b0f0'; fx.fillRect(bx + 4, 104, 2, 76);
+          fx.fillStyle = '#d8b4e8'; fx.fillRect(bx, 104, 6, 76); fx.fillStyle = '#a880c0'; fx.fillRect(bx + 4, 104, 2, 76);
         }
         const words = ['SALE', 'VIDEO', 'ARCADE', 'PIZZA', 'MUSIC', 'TOYS', 'TAPES', 'PAGERS', 'SODA', 'GAMES'];
         for (let i = 0; i < 10; i++) {

@@ -6,6 +6,13 @@ Every sprite, tile, backdrop, song and sound effect is generated in code.
 > **Dec 24th, 1996.** The very last gift of the night fell through a crack in the world and into the Glitch.
 > Pip, the tin courier, must chase it through four worlds before midnight.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Title screen](screenshots/title.png) | ![Neon Mall with the CRT filter](screenshots/mall.png) |
+| ![Tin Titan guardian](screenshots/guardian.png) | ![The Cybergrid](screenshots/cybergrid.png) |
+
 ## Play
 
 Open `index.html` in any modern browser (phone or computer). Progress saves automatically in the browser.

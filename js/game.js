@@ -330,7 +330,7 @@ function optionsMenu(back) {
 }
 
 function goTitle() {
-  G.state = 'title'; Sound.play('title');
+  G.state = 'title'; G.titleT = 0; Sound.play('title');
   G.menu = Menu([
     { label: () => (G.save.cleared > 0 ? 'CONTINUE' : 'START'), act: () => transition(() => (G.save.story ? goMap() : goStory())) },
     { label: 'OPTIONS', act: () => { G.state = 'options'; G.menu = optionsMenu(goTitle); } }
@@ -407,7 +407,8 @@ function drawToasts() {
   const t = G.toasts[0];
   t.t++;
   const slide = Math.min(1, t.t / 12, (150 - t.t) / 12);
-  const w = Math.max(110, Text.width(t.name) + 30), x = VW - w * slide - 2, y = 16;
+  const bar = (G.state === 'play' || G.state === 'pause') && (G.boss || (G.guardian && !G.guardian.dead && G.guardian.state !== 'sleep'));
+  const w = Math.max(110, Text.width(t.name) + 30), x = (VW - w) / 2, y = Math.round((bar ? 34 : 16) - (1 - slide) * 40);
   panel(Math.round(x), y, w, 22, '#ffd84a');
   ctx.fillStyle = '#ffd84a'; ctx.fillRect(Math.round(x) + 6, y + 6, 7, 5); ctx.fillRect(Math.round(x) + 8, y + 11, 3, 3); ctx.fillRect(Math.round(x) + 7, y + 14, 5, 2);
   Text.draw(ctx, 'TROPHY GET!', Math.round(x) + 20, y + 4, '#ffd84a');
@@ -430,7 +431,7 @@ function update() {
   const P = Input.pressed;
   switch (G.state) {
     case 'title':
-      G.titleX += 0.6; G.updateWeather();
+      G.titleX += 0.6; G.titleT = (G.titleT || 0) + 1; G.updateWeather();
       menuUpdate(G.menu, taps);
       break;
     case 'options':
@@ -710,7 +711,7 @@ function drawHUD() {
   for (let i = 0; i < 3; i++) ctx.drawImage(r.tapes[i] ? Art.tape : Art.tapeEmpty, bx + 32 + i * 14, 3);
   Text.draw(ctx, G.level.stage.id === 'XX' ? 'BOSS' : G.level.stage.id, bx + 78, 4, th.hud);
   Text.draw(ctx, fmtTime(r.time), 272, 4, '#ffffff', 1, 'r');
-  Text.draw(ctx, Input.isTouch ? '' : 'P', 316, 4, '#6a6290', 1, 'r');
+  if (!Input.isTouch) Text.draw(ctx, 'P PAUSE', 316, 4, '#6a6290', 1, 'r');
   if (Input.isTouch) { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(286, 2, 30, 9); Text.draw(ctx, 'II', 301, 4, '#fff', 1, 'c'); }
   const gd = G.guardian;
   if (gd && !gd.dead && gd.state !== 'sleep') {
@@ -758,11 +759,18 @@ function drawTitle() {
   ctx.drawImage(hero().spr[fr].r, 60, 150);
   ctx.drawImage(Art.enemySprites[0].walker[Math.floor(G.frame / 10) % 2].l, 250 - (G.frame % 400) * 0.2, 152);
   G.drawWeather(ctx);
-  drawLogo(30);
+  const drop = Math.max(0, 60 - G.titleT * 2.2), bounce = drop > 0 ? 0 : Math.abs(Math.sin(Math.min(G.titleT - 27, 30) / 30 * Math.PI)) * Math.max(0, 6 - (G.titleT - 27) * 0.2);
+  drawLogo(30 - drop - bounce);
+  if (G.titleT % 240 < 30) { // shine sweep across the logo
+    const sx = 60 + (G.titleT % 240) * 7;
+    ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(sx, 26); ctx.lineTo(sx + 8, 26); ctx.lineTo(sx - 4, 54); ctx.lineTo(sx - 12, 54); ctx.fill(); ctx.restore();
+  }
   Text.draw(ctx, 'A CHRISTMAS CARTRIDGE', 160, 60, '#ffd84a', 1, 'c');
   Text.draw(ctx, '4 WORLDS - 9 STAGES - 24 MIXTAPES', 160, 70, '#b8b0e0', 1, 'c');
   panel(105, 118, 110, 38, '#ff3d8b');
   menuDraw(G.menu, 160);
+  ctx.fillStyle = 'rgba(8,4,20,.6)'; ctx.fillRect(0, 168, VW, 12);
   Text.draw(ctx, Input.isTouch ? 'D-PAD MOVE - A JUMP - B DASH' : 'ARROWS MOVE - Z JUMP - X DASH - ENTER START', 160, 172, '#8a82b0', 1, 'c');
 }
 
