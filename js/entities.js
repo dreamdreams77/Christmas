@@ -80,7 +80,7 @@ class Player {
         const fr = this.onGround ? th.friction : 0.08;
         this.vx = Math.abs(this.vx) <= fr ? 0 : this.vx - sign(this.vx) * fr;
       }
-      this.vy = Math.min(this.vy + hero().grav, 5.6);
+      this.vy = Math.min(this.vy + hero().grav * (th.lowGrav ? 0.78 : 1), th.lowGrav ? 4.4 : 5.6);
     }
 
     // jumping
@@ -279,11 +279,11 @@ class Pickup {
   }
 }
 // ---------------------------------------------------------------- world guardians (mini-bosses)
-const GUARDIANS = ['TIN TITAN', 'CART KING', 'NEON GARGOYLE'];
+const GUARDIANS = { 0: 'TIN TITAN', 1: 'CART KING', 2: 'NEON GARGOYLE', 5: 'PIXEL OGRE' };
 class Guardian {
   constructor(x, y, theme) {
     this.w = 20; this.h = 20; this.x = x - 2; this.y = y - 4; this.vx = 0; this.vy = 0; this.t = 0; this.face = -1;
-    this.hp = this.maxHp = theme >= 2 ? 4 : 3; this.speed = 0.7 + theme * 0.2; this.inv = 0;
+    this.hp = this.maxHp = theme >= 2 ? 4 : 3; this.speed = 0.7 + Math.min(theme, 3) * 0.2; this.inv = 0;
     this.state = 'sleep'; this.kind = 'guardian'; this.name = GUARDIANS[theme] || 'GUARDIAN'; this.minX = 0; this.maxX = 99999;
   }
   set(s) { this.state = s; this.t = 0; }

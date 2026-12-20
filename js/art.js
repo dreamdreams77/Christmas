@@ -24,7 +24,12 @@ const THEMES = [
     turret: { b: '#39a0ff', B: '#1a4a8a', w: '#d0e8ff', k: '#000a1a' } },
   { key: 'boss', name: 'KRAMPUS.EXE', tag: 'MIDNIGHT', song: 'boss', weather: 'code', friction: 0.3,
     hud: '#ff3d5a', accent: '#ffd84a', plat: ['#ff3d5a', '#7a0a20', '#ffd0d8'], spike: ['#ff3d5a', '#7a0a20'],
-    walker: null, flyer: { b: '#ff3d5a', B: '#7a0a20', w: '#ffd84a', e: '#000', k: '#1a0008' }, turret: null }
+    walker: null, flyer: { b: '#ff3d5a', B: '#7a0a20', w: '#ffd84a', e: '#000', k: '#1a0008' }, turret: null },
+  { key: 'pocket', name: 'POCKET ZONE', tag: 'SECRET WORLD - 4 SHADES OF GREEN', song: 'w5', weather: 'none', friction: 0.3, lowGrav: true,
+    hud: '#9bbc0f', accent: '#8bac0f', plat: ['#306230', '#0f380f', '#8bac0f'], spike: ['#306230', '#0f380f'],
+    walker: { b: '#306230', B: '#0f380f', w: '#9bbc0f', e: '#0f380f', y: '#8bac0f', k: '#0f380f' },
+    flyer: { b: '#306230', B: '#0f380f', w: '#8bac0f', e: '#0f380f', k: '#0f380f' },
+    turret: { b: '#306230', B: '#0f380f', w: '#9bbc0f', k: '#0f380f' } }
 ];
 
 const Art = (() => {
@@ -141,6 +146,11 @@ const Art = (() => {
       for (let y = 0; y < 16; y += 5) x.fillRect(0, y, 16, 1);
       x.fillRect(((v * 7) % 12) + 2, 0, 1, 5); x.fillRect(((v * 3) % 12) + 2, 5, 1, 5);
       for (let i = 0; i < 6; i++) { x.fillStyle = R() < 0.5 ? '#3a3356' : '#1b1730'; x.fillRect(R.int(0, 15), R.int(0, 15), 1, 1); }
+    } else if (k === 'pocket') {
+      x.fillStyle = '#306230'; x.fillRect(0, 0, 16, 16);
+      x.fillStyle = '#0f380f';
+      for (let y = 0; y < 16; y += 4) { x.fillRect(0, y + 3, 16, 1); x.fillRect(((y / 4) % 2) * 8 + 3, y, 1, 3); x.fillRect(((y / 4) % 2) * 8 + 11, y, 1, 3); }
+      x.fillStyle = '#8bac0f'; x.fillRect(1 + v * 3, 1, 1, 1);
     } else {
       const g = k === 'boss' ? ['#12000a', '#ff3d5a'] : ['#020a08', '#00ff9c'];
       x.fillStyle = g[0]; x.fillRect(0, 0, 16, 16);
@@ -167,6 +177,10 @@ const Art = (() => {
       x.fillStyle = '#7a4cc2'; x.fillRect(0, 0, 16, 3);
       x.fillStyle = '#c8a8ff'; x.fillRect(0, 0, 16, 1);
       x.fillStyle = '#2a1a50'; x.fillRect(4, 2, 1, 1); x.fillRect(12, 2, 1, 1);
+    } else if (k === 'pocket') {
+      x.fillStyle = '#0f380f'; x.fillRect(0, 0, 16, 4);
+      x.fillStyle = '#8bac0f'; x.fillRect(0, 0, 16, 2);
+      x.fillStyle = '#9bbc0f'; x.fillRect(0, 0, 16, 1);
     } else {
       const c = k === 'boss' ? '#ff3d5a' : '#00ff9c';
       x.fillStyle = c; x.globalAlpha = 0.25; x.fillRect(0, 0, 16, 4); x.globalAlpha = 1;
@@ -382,6 +396,26 @@ const Art = (() => {
         }
         layers.push({ c: c, f: 0.4 });
       }
+    } else if (k === 'pocket') {
+      s.fillStyle = '#9bbc0f'; s.fillRect(0, 0, VW, VH);
+      s.fillStyle = '#8bac0f'; for (let y = 0; y < VH; y += 4) s.fillRect(0, y, VW, 1);
+      s.fillStyle = '#8bac0f'; s.beginPath(); s.arc(250, 40, 16, 0, 7); s.fill();
+      s.fillStyle = '#9bbc0f'; s.beginPath(); s.arc(244, 36, 13, 0, 7); s.fill();
+      const [h, hx] = layerCanvas();
+      hx.fillStyle = '#8bac0f';
+      for (let x = 0; x < BGW; x += 2) { const y = 120 + Math.sin(x / 50) * 14 + Math.sin(x / 17) * 4; hx.fillRect(x, y, 2, VH - y); }
+      for (let i = 0; i < 6; i++) { const cx = R.int(0, BGW), cy = R.int(14, 60); hx.fillStyle = '#9bbc0f'; hx.fillRect(cx, cy, 30, 6); hx.fillRect(cx + 6, cy - 4, 14, 4);
+        hx.fillStyle = '#306230'; hx.fillRect(cx, cy + 6, 30, 1); hx.fillRect(cx - 1, cy, 1, 6); hx.fillRect(cx + 30, cy, 1, 6); hx.fillRect(cx + 6, cy - 5, 14, 1); }
+      layers.push({ c: h, f: 0.12 });
+      const [t, tx] = layerCanvas();
+      for (let x = 10; x < BGW; x += R.int(30, 60)) {
+        const hh = R.int(20, 46), by = 168;
+        tx.fillStyle = '#306230'; tx.fillRect(x + 6, by - 8, 4, 12);
+        tx.beginPath(); tx.moveTo(x + 8, by - hh); tx.lineTo(x - 2, by - 6); tx.lineTo(x + 18, by - 6); tx.fill();
+        tx.fillStyle = '#8bac0f'; tx.fillRect(x + 7, by - hh + 6, 1, hh - 14);
+      }
+      tx.fillStyle = '#306230'; tx.fillRect(0, 166, BGW, 14);
+      layers.push({ c: t, f: 0.32 });
     } else { // cyber / boss
       const red = k === 'boss', line = red ? '#ff3d5a' : '#00ff9c';
       grad(red ? ['#000000', '#1a0008', '#3a0010'] : ['#000000', '#00120c', '#002a1c']);
@@ -428,6 +462,8 @@ const Art = (() => {
       fx.fillStyle = '#07020e'; fx.fillRect(0, 14, BGW, 2); fx.fillRect(0, 24, BGW, 6);
       for (let x = 0; x < BGW; x += 20) fx.fillRect(x, 14, 2, 16);
       for (let x = 40; x < BGW; x += FR.int(120, 180)) { fx.fillRect(x, 2, 3, 28); fx.fillStyle = '#ff3d5a'; fx.fillRect(x - 1, 1, 5, 2); fx.fillStyle = '#07020e'; }
+    } else if (k === 'pocket') {
+      for (let x = 0; x < BGW; x += FR.int(24, 50)) { const r = FR.int(6, 12); fx.fillStyle = '#0f380f'; fx.beginPath(); fx.arc(x, 30, r, Math.PI, 0); fx.fill(); }
     } else {
       const c = k === 'boss' ? '#ff3d5a' : '#00ff9c';
       for (let x = 0; x < BGW; x += FR.int(40, 80)) {

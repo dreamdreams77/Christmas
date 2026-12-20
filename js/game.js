@@ -9,7 +9,7 @@ const ABILITIES = {
 };
 
 const SOUND_TEST = [['title', 'TITLE'], ['map', 'STAGE SELECT'], ['w1', 'FROSTBYTE'], ['w2', 'NEON MALL'], ['w3', 'ROOFTOPS'],
-  ['w4', 'CYBERGRID'], ['boss', 'KRAMPUS.EXE'], ['end', 'ENDING']];
+  ['w4', 'CYBERGRID'], ['boss', 'KRAMPUS.EXE'], ['w5', 'POCKET ZONE'], ['end', 'ENDING']];
 
 const CHARS = [
   { id: 'pip', name: 'PIP', desc: 'ALL-ROUNDER', speed: 2.05, jump: -5.9, grav: 0.32, unlock: () => true, how: '' },
@@ -23,7 +23,7 @@ const TROPHIES = [
   { id: 'first', name: 'FIRST STEPS', desc: 'CLEAR STAGE 1-1' },
   { id: 'boots', name: 'ROCKET BOOTS', desc: 'EARN THE DOUBLE JUMP' },
   { id: 'deck', name: 'TAPE DECK', desc: 'FIND 12 MIXTAPES' },
-  { id: 'mix', name: 'COMPLETE MIX', desc: 'FIND ALL 24 MIXTAPES' },
+  { id: 'mix', name: 'COMPLETE MIX', desc: 'FIND ALL 30 MIXTAPES' },
   { id: 'flawless', name: 'FLAWLESS', desc: 'GET AN S RANK ON ANY STAGE' },
   { id: 'combo', name: 'COMBO KING', desc: 'STOMP 5 ENEMIES WITHOUT LANDING' },
   { id: 'gifts', name: 'GIFT WRAPPED', desc: 'OPEN 25 GIFT BLOCKS' },
@@ -38,7 +38,8 @@ const PAGES = [
   ['PIP! THE LAST GIFT FELL INTO', 'THE GLITCH. FOLLOW IT! -HQ'],
   ['GIFT SIGNAL IS AT THE MALL.', 'MIND THE MOVING WALKWAYS. -HQ'],
   ['IT WENT UP TO THE ROOFTOPS.', 'RIDE THE FANS OVER WALLS. -HQ'],
-  ['YOU ARE ONLINE. BLOCKS BLINK', 'ON AND OFF. IT IS 11:59! -HQ']
+  ['YOU ARE ONLINE. BLOCKS BLINK', 'ON AND OFF. IT IS 11:59! -HQ'],
+  ['SECRET SIGNAL FOUND. ALL IS', 'GREEN AND LIGHT IN HERE. -HQ']
 ];
 
 const SHOP = [
@@ -80,7 +81,7 @@ const G = {
     if (s.cleared >= 1) this.award('first');
     if (s.cleared >= 2) this.award('boots');
     if (n >= 12) this.award('deck');
-    if (n >= 24) this.award('mix');
+    if (n >= TOTAL_TAPES) this.award('mix');
     if (Object.values(s.ranks).includes('S')) this.award('flawless');
     if ((s.stats && s.stats.gifts || 0) >= 25) this.award('gifts');
     if (SHOP.every(i => s.upg[i.id])) this.award('spender');
@@ -120,7 +121,7 @@ const G = {
     this.cam.x = 0; this.cam.y = 12;
     this.initWeather(L.theme);
     this.pager = null;
-    const firstOfWorld = { 0: 0, 2: 1, 4: 2, 6: 3 }[i];
+    const firstOfWorld = { 0: 0, 2: 1, 4: 2, 6: 3, 9: 4 }[i];
     this.save.seen = this.save.seen || {};
     if (firstOfWorld !== undefined && !this.save.seen[i]) { this.save.seen[i] = true; this.writeSave(); this.pager = { lines: PAGES[firstOfWorld], t: -100 }; }
     Sound.play(THEMES[L.theme].song);
@@ -210,7 +211,8 @@ const G = {
     const order = 'CBAS';
     if (!s.ranks[id] || order.indexOf(rank) > order.indexOf(s.ranks[id])) s.ranks[id] = rank;
     const before = s.cleared;
-    s.cleared = Math.max(s.cleared, r.index + 1);
+    if (r.index >= MAIN_STAGES) s.secret = Math.max(s.secret || 0, r.index - MAIN_STAGES + 1);
+    else s.cleared = Math.max(s.cleared, r.index + 1);
     s.wallet = (s.wallet || 0) + r.bits;
     if (s.midnight) this.award('midnight');
     this.writeSave();
@@ -330,7 +332,7 @@ function optionsMenu(back) {
     { label: () => 'CRT FILTER: ' + onoff(s.crt), act: () => { s.crt = !s.crt; G.writeSave(); } },
     { label: () => 'MUSIC: ' + onoff(s.music), act: () => { s.music = !s.music; Sound.setOpt('music', s.music); G.writeSave(); } },
     { label: () => 'SOUND FX: ' + onoff(s.sfx), act: () => { s.sfx = !s.sfx; Sound.setOpt('sfx', s.sfx); G.writeSave(); } },
-    ...(s.cleared >= STAGES.length ? [{ label: () => 'MIDNIGHT MODE: ' + onoff(s.midnight), act: () => { s.midnight = !s.midnight; G.writeSave(); } }] : []),
+    ...(s.cleared >= MAIN_STAGES ? [{ label: () => 'MIDNIGHT MODE: ' + onoff(s.midnight), act: () => { s.midnight = !s.midnight; G.writeSave(); } }] : []),
     { label: 'TROPHIES', act: () => { G.trophyBack = back; G.state = 'trophies'; G.trophySel = 0; } },
     { label: () => 'SOUND TEST: ' + SOUND_TEST[G.stIdx || 0][1], act: () => { G.stIdx = ((G.stIdx || 0) + 1) % SOUND_TEST.length; Sound.play(SOUND_TEST[G.stIdx][0]); } },
     { label: () => (G.eraseArm ? 'SURE? PICK AGAIN' : 'ERASE SAVE'), act: () => {
@@ -351,7 +353,7 @@ function goTitle() {
 function goStory() { G.state = 'story'; G.storyT = 0; Sound.play('map'); }
 function goMap() {
   G.state = 'map'; Sound.play('map'); G.texts = []; G.checkTrophies();
-  G.sel = clamp(G.sel, 0, Math.min(G.save.cleared, STAGES.length - 1));
+  if (!stageOpen(G.sel)) G.sel = lastOpen();
   G.initWeather(STAGES[G.sel].theme);
 }
 function openPause() {
@@ -479,12 +481,12 @@ function update() {
         const r = G.result;
         if (r.boss) transition(() => { G.state = 'ending'; G.endT = 0; Sound.play('end'); });
         else if (r.unlock) { G.state = 'unlock'; G.unlockT = 0; G.sfx('tape'); }
-        else transition(() => { G.sel = Math.min(G.save.cleared, STAGES.length - 1); goMap(); });
+        else transition(() => { G.sel = r.index >= MAIN_STAGES ? r.index : Math.min(G.save.cleared, MAIN_STAGES - 1); goMap(); });
       }
       break;
     case 'unlock':
       G.unlockT++;
-      if (G.unlockT > 40 && (P.jump || P.start || taps.length)) transition(() => { G.sel = Math.min(G.save.cleared, STAGES.length - 1); goMap(); });
+      if (G.unlockT > 40 && (P.jump || P.start || taps.length)) transition(() => { G.sel = Math.min(G.save.cleared, MAIN_STAGES - 1); goMap(); });
       break;
     case 'ending':
       G.endT++; G.updateWeather();
@@ -494,7 +496,7 @@ function update() {
 }
 
 function updateMap(taps) {
-  const P = Input.pressed, max = Math.min(G.save.cleared, STAGES.length - 1);
+  const P = Input.pressed;
   let moved = 0;
   if (P.right) moved = 1; if (P.left) moved = -1;
   let go = P.jump, opt = P.start, shop = P.dash, ride = P.up, swap = P.down;
@@ -506,10 +508,12 @@ function updateMap(taps) {
     else if (t.y < 18 && t.x > 188) shop = true;
     else if (t.y < 18 && t.x > 140) ride = true;
     else if (t.y > 26 && t.y < 100 && t.x > 236 && t.x < 290) swap = true;
-    else if (t.y > 112 && t.y < 140) { const i = Math.round((t.x - 32) / 32); if (i >= 0 && i <= max) { if (i === G.sel) go = true; else { G.sel = i; G.sfx('menu'); G.initWeather(STAGES[i].theme); } } }
+    else if (t.y > 112 && t.y < 140) { const i = Math.round((t.x - 20) / 28); if (i >= 0 && i < STAGES.length && stageOpen(i)) { if (i === G.sel) go = true; else { G.sel = i; G.sfx('menu'); G.initWeather(STAGES[i].theme); } } }
   }
   if (moved) {
-    const n = clamp(G.sel + moved, 0, max);
+    let n = G.sel + moved;
+    while (n >= 0 && n < STAGES.length && !stageOpen(n)) n += moved;
+    if (n < 0 || n >= STAGES.length) n = G.sel;
     if (n !== G.sel) { G.sel = n; G.sfx('menu'); G.initWeather(STAGES[n].theme); }
     else G.sfx('bump');
   }
@@ -883,7 +887,7 @@ function drawMap() {
   ctx.fillStyle = 'rgba(8,4,20,.6)'; ctx.fillRect(0, 0, VW, 16);
   Text.draw(ctx, 'STAGE SELECT', 6, 5, '#ffffff');
   const total = Object.values(G.save.tapes).reduce((a, t) => a + t.filter(Boolean).length, 0);
-  ctx.drawImage(Art.tape, 62, 4); Text.draw(ctx, total + '/24', 78, 5, '#ff9be0');
+  ctx.drawImage(Art.tape, 62, 4); Text.draw(ctx, total + '/' + (tapeCount() >= SECRET_TAPES ? TOTAL_TAPES : 24), 78, 5, '#ff9be0');
   ctx.drawImage(Art.bit[0], 108, 4); Text.draw(ctx, String(G.save.wallet || 0), 118, 5, '#ffd84a');
   const ru = bonusUnlocked();
   ctx.fillStyle = ru ? 'rgba(94,240,255,.25)' : 'rgba(255,255,255,.06)'; ctx.fillRect(142, 3, 44, 10);
@@ -905,16 +909,15 @@ function drawMap() {
   Text.draw(ctx, 'RANK ' + (rank || '-'), 200, 84, rank === 'S' ? '#ffd84a' : '#ffffff', 1, 'c');
 
   // node path
-  const max = Math.min(G.save.cleared, STAGES.length - 1);
-  ctx.fillStyle = 'rgba(8,4,20,.55)'; ctx.fillRect(16, 112, 288, 30);
+  ctx.fillStyle = 'rgba(8,4,20,.55)'; ctx.fillRect(6, 112, 308, 30);
   for (let i = 0; i < STAGES.length; i++) {
-    const x = 32 + i * 32, y = 126, locked = i > max;
-    if (i < STAGES.length - 1) { ctx.fillStyle = i < max ? '#ffd84a' : '#3a2a5a'; ctx.fillRect(x, y - 1, 32, 2); }
+    const x = 20 + i * 28, y = 126, locked = !stageOpen(i);
+    if (i < STAGES.length - 1) { ctx.fillStyle = stageDone(i) ? '#ffd84a' : '#3a2a5a'; if (i === MAIN_STAGES - 1) ctx.fillStyle = 'rgba(139,172,15,.4)'; ctx.fillRect(x, y - 1, 28, 2); }
     const col = THEMES[STAGES[i].theme].accent;
     ctx.fillStyle = '#1a1030'; ctx.fillRect(x - 7, y - 7, 14, 14);
     ctx.fillStyle = locked ? '#3a2a5a' : col; ctx.fillRect(x - 6, y - 6, 12, 12);
     ctx.fillStyle = locked ? '#2a1a40' : '#1a1030'; ctx.fillRect(x - 4, y - 4, 8, 8);
-    if (G.save.cleared > i) { ctx.fillStyle = '#ffd84a'; ctx.fillRect(x - 2, y - 2, 4, 4); }
+    if (stageDone(i)) { ctx.fillStyle = '#ffd84a'; ctx.fillRect(x - 2, y - 2, 4, 4); }
     if (locked) { ctx.fillStyle = '#6a6290'; ctx.fillRect(x - 2, y - 1, 4, 3); ctx.fillRect(x - 1, y - 3, 2, 2); }
     if (i === G.sel) {
       const b = Math.round(Math.sin(G.frame * 0.15) * 2);
@@ -925,9 +928,10 @@ function drawMap() {
   // bottom controls
   ctx.fillStyle = 'rgba(8,4,20,.7)'; ctx.fillRect(0, 150, VW, 30);
   Text.draw(ctx, '<', 24, 158, G.sel > 0 ? '#ffffff' : '#4a4270', 2, 'c');
-  Text.draw(ctx, '>', 296, 158, G.sel < max ? '#ffffff' : '#4a4270', 2, 'c');
+  Text.draw(ctx, '>', 296, 158, G.sel < lastOpen() ? '#ffffff' : '#4a4270', 2, 'c');
   ctx.fillStyle = th.accent; ctx.globalAlpha = 0.35 + Math.sin(G.frame * 0.1) * 0.15; ctx.fillRect(116, 154, 88, 20); ctx.globalAlpha = 1;
   Text.draw(ctx, 'PLAY', 160, 159, '#ffffff', 2, 'c');
+  if (tapeCount() < SECRET_TAPES && G.sel >= MAIN_STAGES - 1) Text.draw(ctx, 'FIND ' + SECRET_TAPES + ' MIXTAPES FOR A SECRET...', 160, 145, '#8bac0f', 1, 'c');
   const ab = [];
   if (G.save.cleared >= 2) ab.push('DOUBLE JUMP'); if (G.save.cleared >= 4) ab.push('DASH');
   Text.draw(ctx, ab.length ? 'CHIPS: ' + ab.join(' + ') : (Input.isTouch ? 'B: TOY SHOP' : 'X: TOY SHOP') + ' - UP: SLEIGH RIDE', 160, 103, '#8a82b0', 1, 'c');
@@ -979,7 +983,7 @@ function drawEnding() {
   G.drawWeather(ctx);
   const total = Object.values(G.save.tapes).reduce((a, t) => a + t.filter(Boolean).length, 0);
   const lines = ['THE GLITCH FADES TO STATIC.', '', 'PIP CARRIES THE LAST GIFT HOME', 'JUST AS THE CLOCK STRIKES TWELVE.', '', 'MERRY CHRISTMAS!', '',
-    'MIXTAPES FOUND: ' + total + '/24', total < 24 ? 'SOME TAPES ARE STILL OUT THERE...' : 'EVERY TAPE FOUND. TOTALLY RADICAL.', '', 'THANK YOU FOR PLAYING'];
+    'MIXTAPES FOUND: ' + total + '/' + TOTAL_TAPES, total < TOTAL_TAPES ? 'SOME TAPES ARE STILL OUT THERE...' : 'EVERY TAPE FOUND. TOTALLY RADICAL.', '', 'THANK YOU FOR PLAYING'];
   const off = Math.max(0, 200 - G.endT * 0.6);
   ctx.fillStyle = 'rgba(8,4,20,.55)'; ctx.fillRect(30, 0, 260, VH);
   lines.forEach((l, i) => Text.draw(ctx, l, 160, 20 + off + i * 12, l === 'MERRY CHRISTMAS!' ? '#ffd84a' : '#ffffff', l === 'MERRY CHRISTMAS!' ? 2 : 1, 'c'));

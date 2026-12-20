@@ -75,6 +75,8 @@ const Sound = (() => {
       lead: 'E5 . E5 . G5 . B5 . E6 - D6 - B5 - G5 - E5 . E5 . G5 . C6 . E6 - D6 - C6 - G5 - F#5 . F#5 . A5 . D6 . F#6 - E6 - D6 - A5 - D#5 - F#5 - B5 - D#6 - - - B5 - F#5 - D#5 -' },
     boss: { bpm: 156, chords: ['E:m', 'F:M', 'E:m', 'D#:dim'], arp: 'up', bass: 'pump', drums: 'kk..s.k.k.k.s.ss',
       lead: 'E5 . G5 . E5 . A#5 . B5 - - - A#5 . G5 . F5 . A5 . F5 . C6 . B5 - - - A5 . F5 . E5 . G5 . E5 . A#5 . B5 - - - A#5 . G5 . D#5 . F#5 . A5 . F#5 . D#5 . B4 . D#5 - - -' },
+    w5: { bpm: 140, chords: ['A:m', 'F:M', 'G:M', 'E:m'], arp: 'up', bass: 'oct', drums: 'k...s.k.k...s...',
+      lead: 'A5 . C6 . E6 . C6 . A5 - G5 - E5 - - - F5 . A5 . C6 . A5 . F5 - E5 - C5 - - - G5 . B5 . D6 . B5 . G5 - A5 - B5 - - - E5 - G5 - B5 - E6 - D6 - B5 - G5 - E5 -' },
     end: { bpm: 100, chords: ['C:M', 'G:M', 'A:m', 'F:M'], arp: 'updown', bass: 'root', drums: 'k.......s.......', bell: true,
       lead: 'G5 - - - E5 - - - C5 - D5 - E5 - - - D5 - - - B4 - - - G4 - - - - - - - C5 - - - E5 - - - A5 - G5 - E5 - - - F5 - - - E5 - D5 - C5 - - - - - - -' }
   };

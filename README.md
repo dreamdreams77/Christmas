@@ -12,7 +12,7 @@ Every sprite, tile, backdrop, song and sound effect is generated in code.
 |---|---|
 | ![Title screen](screenshots/title.png) | ![Neon Mall with the CRT filter](screenshots/mall.png) |
 | ![Tin Titan guardian](screenshots/guardian.png) | ![The Cybergrid](screenshots/cybergrid.png) |
-| ![KRAMPUS.EXE says hello](screenshots/boss.png) | |
+| ![KRAMPUS.EXE says hello](screenshots/boss.png) | ![The secret Pocket Zone](screenshots/pocket.png) |
 
 ## Play
 
@@ -35,7 +35,9 @@ Turn your phone sideways and tap **FULL** for the best view.
   (Tin Titan, Cart King, Neon Gargoyle) that guards the exit gift.
 - **Chips that change how you play:** Rocket Boots (double jump) after World 1, Turbo Chip (dash) after
   World 2. High-up tapes in early stages need them, so old stages are worth replaying.
-- **24 hidden mixtapes**, 3 per stage, plus best times and S/A/B/C ranks per stage.
+- **Secret world:** find 18 mixtapes to open the Pocket Zone, two stages drawn in four shades of handheld green
+  with floaty low gravity, its own song, a remix of every world's gimmick and the Pixel Ogre guardian.
+- **30 hidden mixtapes**, 3 per stage, plus best times and S/A/B/C ranks per stage.
 - **Sleigh Ride bonus round:** find 6 mixtapes to unlock a 60-second flight over the rooftops on a rocket
   sleigh. Dodge chimneys and icicles, grab bits for the Toy Shop, beat your best.
 - **Three tin couriers:** Pip (all-rounder), Bolt (fast, lower jump, unlocked by clearing World 2) and
