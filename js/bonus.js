@@ -84,7 +84,7 @@ function updateBonus(taps) {
 
 function endBonus(finished) {
   const B = G.bonus;
-  if (finished) B.bits += 25; // finishing bonus
+  if (finished) { B.bits += 25; G.award('sleigh'); } // finishing bonus
   B.over = 1; B.finished = !!finished;
   const s = G.save;
   s.wallet = (s.wallet || 0) + B.bits;
@@ -133,7 +133,7 @@ function drawBonus() {
   // the sleigh
   if (!(B.inv > 0 && Math.floor(B.inv / 3) % 2) && !(B.over && !B.finished)) {
     const x = 40, y = Math.round(B.py), tilt = clamp(B.vy, -2, 2);
-    ctx.drawImage(Art.pip.idle.r, x + 6, y - 10 + Math.round(tilt * 0.5));
+    ctx.drawImage(hero().spr.idle.r, x + 6, y - 10 + Math.round(tilt * 0.5));
     ctx.fillStyle = '#1a1030'; ctx.fillRect(x - 1, y - 1, 24, 10);
     ctx.fillStyle = '#d8344a'; ctx.fillRect(x, y, 22, 8);
     ctx.fillStyle = '#9e1c36'; ctx.fillRect(x, y + 5, 22, 3);

@@ -11,6 +11,29 @@ const ABILITIES = {
 const SOUND_TEST = [['title', 'TITLE'], ['map', 'STAGE SELECT'], ['w1', 'FROSTBYTE'], ['w2', 'NEON MALL'], ['w3', 'ROOFTOPS'],
   ['w4', 'CYBERGRID'], ['boss', 'KRAMPUS.EXE'], ['end', 'ENDING']];
 
+const CHARS = [
+  { id: 'pip', name: 'PIP', desc: 'ALL-ROUNDER', speed: 2.05, jump: -5.9, grav: 0.32, unlock: () => true, how: '' },
+  { id: 'bolt', name: 'BOLT', desc: 'FAST, LOWER JUMP', speed: 2.45, jump: -5.75, grav: 0.32, unlock: () => G.save.cleared >= 4, how: 'CLEAR WORLD 2' },
+  { id: 'dot', name: 'DOT', desc: 'FLOATY, HIGH JUMP', speed: 1.85, jump: -6.0, grav: 0.27, unlock: () => tapeCount() >= 12, how: 'FIND 12 MIXTAPES' }
+];
+function hero() { const c = CHARS.find(c => c.id === (G.save && G.save.char)) || CHARS[0]; return Object.assign({ spr: Art.chars[c.id] }, c); }
+function tapeCount() { return Object.values(G.save.tapes).reduce((a, t) => a + t.filter(Boolean).length, 0); }
+
+const TROPHIES = [
+  { id: 'first', name: 'FIRST STEPS', desc: 'CLEAR STAGE 1-1' },
+  { id: 'boots', name: 'ROCKET BOOTS', desc: 'EARN THE DOUBLE JUMP' },
+  { id: 'deck', name: 'TAPE DECK', desc: 'FIND 12 MIXTAPES' },
+  { id: 'mix', name: 'COMPLETE MIX', desc: 'FIND ALL 24 MIXTAPES' },
+  { id: 'flawless', name: 'FLAWLESS', desc: 'GET AN S RANK ON ANY STAGE' },
+  { id: 'combo', name: 'COMBO KING', desc: 'STOMP 5 ENEMIES WITHOUT LANDING' },
+  { id: 'gifts', name: 'GIFT WRAPPED', desc: 'OPEN 25 GIFT BLOCKS' },
+  { id: 'spender', name: 'BIG SPENDER', desc: 'BUY EVERYTHING IN THE TOY SHOP' },
+  { id: 'sleigh', name: 'SLEIGH PRO', desc: 'FINISH THE SLEIGH RIDE' },
+  { id: 'guard', name: 'GUARDIAN BANE', desc: 'BEAT ALL THREE GUARDIANS' },
+  { id: 'purge', name: 'SYSTEM PURGE', desc: 'DELETE KRAMPUS.EXE' },
+  { id: 'midnight', name: 'MIDNIGHT RUNNER', desc: 'CLEAR A STAGE IN MIDNIGHT MODE' }
+];
+
 const SHOP = [
   { id: 'hp1', name: 'EXTRA HEART', price: 60, desc: ['START EVERY STAGE WITH', 'ONE MORE HEART.'] },
   { id: 'magnet', name: 'BIT MAGNET', price: 90, desc: ['NEARBY BITS FLY', 'STRAIGHT TO YOU.'] },
@@ -37,6 +60,26 @@ const G = {
 
   // ------------------------------------------------------------ helpers used by entities
   sfx(n) { Sound.sfx(n); },
+  toasts: [],
+  award(id) {
+    const s = this.save; s.trophies = s.trophies || {};
+    if (s.trophies[id]) return;
+    s.trophies[id] = true; this.writeSave();
+    const t = TROPHIES.find(t => t.id === id);
+    if (t) { this.toasts.push({ name: t.name, t: 0 }); Sound.sfx('tape'); }
+  },
+  checkTrophies() {
+    const s = this.save, n = tapeCount();
+    if (s.cleared >= 1) this.award('first');
+    if (s.cleared >= 2) this.award('boots');
+    if (n >= 12) this.award('deck');
+    if (n >= 24) this.award('mix');
+    if (Object.values(s.ranks).includes('S')) this.award('flawless');
+    if ((s.stats && s.stats.gifts || 0) >= 25) this.award('gifts');
+    if (SHOP.every(i => s.upg[i.id])) this.award('spender');
+    if (s.cleared >= 6) this.award('guard');
+    if (s.cleared >= 9) this.award('purge');
+  },
   get spd() { return this.save.midnight ? 1.4 : 1; },
   shake(n) { this.shakeT = Math.max(this.shakeT, n); },
   part(x, y, vx, vy, c, life, g = 0.05, s = 1) { if (this.parts.length < 400) this.parts.push({ x, y, vx, vy, c, life, max: life, g, s }); },
@@ -100,6 +143,7 @@ const G = {
     const L = this.level, t = tileAt(L, tx, ty);
     if (t !== T_GIFT) { this.sfx('bump'); return; }
     L.tiles[ty * L.w + tx] = T_USED;
+    this.save.stats = this.save.stats || {}; this.save.stats.gifts = (this.save.stats.gifts || 0) + 1;
     this.bumps.push({ tx, ty, t: 8 });
     this.sfx('bump'); this.sfx('bit');
     const gain = this.save.upg.lucky ? 10 : 5;
@@ -133,6 +177,7 @@ const G = {
     this.burst(e.x + e.w / 2, e.y + e.h / 2, THEMES[this.level.theme].accent, 12);
     const p = this.player;
     p.combo++;
+    if (p.combo >= 5) this.award('combo');
     const bonus = Math.min(p.combo, 5);
     this.run.bits += bonus;
     this.popText(e.x + e.w / 2, e.y - 4, p.combo > 1 ? 'COMBO x' + p.combo : '+' + bonus, p.combo > 1 ? '#5ef0ff' : '#ffd84a');
@@ -156,9 +201,11 @@ const G = {
     const before = s.cleared;
     s.cleared = Math.max(s.cleared, r.index + 1);
     s.wallet = (s.wallet || 0) + r.bits;
+    if (s.midnight) this.award('midnight');
     this.writeSave();
     this.result = { id, time: r.time, bits: r.bits, tapes, deaths: r.deaths, rank, newBest, unlock: before < s.cleared ? ABILITIES[s.cleared] : null, t: 0 };
     this.state = 'clear';
+    this.checkTrophies();
   },
   guardianDefeated(g) {
     const goal = this.props.find(o => o.kind === 'goal');
@@ -273,6 +320,7 @@ function optionsMenu(back) {
     { label: () => 'MUSIC: ' + onoff(s.music), act: () => { s.music = !s.music; Sound.setOpt('music', s.music); G.writeSave(); } },
     { label: () => 'SOUND FX: ' + onoff(s.sfx), act: () => { s.sfx = !s.sfx; Sound.setOpt('sfx', s.sfx); G.writeSave(); } },
     ...(s.cleared >= STAGES.length ? [{ label: () => 'MIDNIGHT MODE: ' + onoff(s.midnight), act: () => { s.midnight = !s.midnight; G.writeSave(); } }] : []),
+    { label: 'TROPHIES', act: () => { G.trophyBack = back; G.state = 'trophies'; G.trophySel = 0; } },
     { label: () => 'SOUND TEST: ' + SOUND_TEST[G.stIdx || 0][1], act: () => { G.stIdx = ((G.stIdx || 0) + 1) % SOUND_TEST.length; Sound.play(SOUND_TEST[G.stIdx][0]); } },
     { label: () => (G.eraseArm ? 'SURE? PICK AGAIN' : 'ERASE SAVE'), act: () => {
       if (!G.eraseArm) { G.eraseArm = true; return; }
@@ -291,7 +339,7 @@ function goTitle() {
 }
 function goStory() { G.state = 'story'; G.storyT = 0; Sound.play('map'); }
 function goMap() {
-  G.state = 'map'; Sound.play('map'); G.texts = [];
+  G.state = 'map'; Sound.play('map'); G.texts = []; G.checkTrophies();
   G.sel = clamp(G.sel, 0, Math.min(G.save.cleared, STAGES.length - 1));
   G.initWeather(STAGES[G.sel].theme);
 }
@@ -313,7 +361,7 @@ function openShop() {
       if (s.upg[it.id]) { G.shopMsg = 'ALREADY OWNED'; G.sfx('bump'); }
       else if (it.need && !s.upg[it.need]) { G.shopMsg = 'BUY EXTRA HEART FIRST'; G.sfx('bump'); }
       else if ((s.wallet || 0) < it.price) { G.shopMsg = 'NOT ENOUGH BITS'; G.sfx('bump'); }
-      else { s.wallet -= it.price; s.upg[it.id] = true; G.writeSave(); G.shopMsg = 'THANK YOU, COME AGAIN!'; G.sfx('tape'); G.flash = 3; }
+      else { s.wallet -= it.price; s.upg[it.id] = true; G.writeSave(); G.shopMsg = 'THANK YOU, COME AGAIN!'; G.sfx('tape'); G.flash = 3; G.checkTrophies(); }
     }
   }));
   items.push({ label: 'BACK', act: () => goMap() });
@@ -335,6 +383,36 @@ function drawShop() {
   const y = 136 + Math.round(Math.sin(G.frame * 0.1));
   ctx.drawImage(Art.pip.idle.l, 286, y);
   ctx.drawImage(Art.gift, 14, 142);
+}
+function drawTrophies() {
+  drawBG(3, G.frame * 0.4, 12);
+  ctx.fillStyle = 'rgba(8,4,20,.75)'; ctx.fillRect(0, 0, VW, VH);
+  const have = G.save.trophies || {}, got = TROPHIES.filter(t => have[t.id]).length;
+  Text.draw(ctx, 'TROPHY ROOM  ' + got + '/' + TROPHIES.length, 160, 8, '#ffd84a', 1, 'c');
+  TROPHIES.forEach((t, i) => {
+    const x = 14 + (i % 2) * 150, y = 22 + Math.floor(i / 2) * 20, on = have[t.id], sel = i === G.trophySel;
+    ctx.fillStyle = sel ? 'rgba(255,61,139,.3)' : 'rgba(255,255,255,.05)'; ctx.fillRect(x, y, 144, 17);
+    // little cup
+    ctx.fillStyle = on ? '#ffd84a' : '#3a2a5a'; ctx.fillRect(x + 4, y + 3, 9, 6); ctx.fillRect(x + 7, y + 9, 3, 3); ctx.fillRect(x + 5, y + 12, 7, 2);
+    ctx.fillRect(x + 2, y + 4, 2, 3); ctx.fillRect(x + 13, y + 4, 2, 3);
+    if (on) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(x + 5, y + 4, 2, 3); }
+    Text.draw(ctx, on ? t.name : '???', x + 20, y + 6, on ? '#ffffff' : '#6a6290');
+  });
+  const t = TROPHIES[G.trophySel];
+  Text.draw(ctx, t.desc, 160, 148, '#9fe3ff', 1, 'c');
+  Text.draw(ctx, 'PRESS A TO GO BACK', 160, 164, '#8a82b0', 1, 'c');
+}
+function drawToasts() {
+  if (!G.toasts.length) return;
+  const t = G.toasts[0];
+  t.t++;
+  const slide = Math.min(1, t.t / 12, (150 - t.t) / 12);
+  const w = Math.max(110, Text.width(t.name) + 30), x = VW - w * slide - 2, y = 16;
+  panel(Math.round(x), y, w, 22, '#ffd84a');
+  ctx.fillStyle = '#ffd84a'; ctx.fillRect(Math.round(x) + 6, y + 6, 7, 5); ctx.fillRect(Math.round(x) + 8, y + 11, 3, 3); ctx.fillRect(Math.round(x) + 7, y + 14, 5, 2);
+  Text.draw(ctx, 'TROPHY GET!', Math.round(x) + 20, y + 4, '#ffd84a');
+  Text.draw(ctx, t.name, Math.round(x) + 20, y + 12, '#ffffff');
+  if (t.t >= 150) G.toasts.shift();
 }
 function transition(cb) { if (!G.fade) G.fade = { t: 0, cb, done: false }; }
 
@@ -374,6 +452,13 @@ function update() {
       break;
     case 'pause': menuUpdate(G.menu, taps); break;
     case 'bonus': updateBonus(taps); break;
+    case 'trophies': {
+      const n = TROPHIES.length;
+      if (P.down) G.trophySel = (G.trophySel + 2) % n; if (P.up) G.trophySel = (G.trophySel + n - 2) % n;
+      if (P.left || P.right) G.trophySel ^= 1;
+      if (P.dash || P.start || P.jump || taps.length) { G.sfx('select'); const b = G.trophyBack; G.state = 'options'; G.menu = optionsMenu(b); }
+      break;
+    }
     case 'shop': G.titleX += 0.5; menuUpdate(G.menu, taps); if (Input.pressed.dash) goMap(); break;
     case 'clear':
       G.result.t++; updateParticles();
@@ -400,7 +485,7 @@ function updateMap(taps) {
   const P = Input.pressed, max = Math.min(G.save.cleared, STAGES.length - 1);
   let moved = 0;
   if (P.right) moved = 1; if (P.left) moved = -1;
-  let go = P.jump, opt = P.start, shop = P.dash, ride = P.up;
+  let go = P.jump, opt = P.start, shop = P.dash, ride = P.up, swap = P.down;
   for (const t of taps) {
     if (t.y > 150 && t.x < 60) moved = -1;
     else if (t.y > 150 && t.x > 260) moved = 1;
@@ -408,6 +493,7 @@ function updateMap(taps) {
     else if (t.y < 18 && t.x > 250) opt = true;
     else if (t.y < 18 && t.x > 188) shop = true;
     else if (t.y < 18 && t.x > 140) ride = true;
+    else if (t.y > 26 && t.y < 100 && t.x > 236 && t.x < 290) swap = true;
     else if (t.y > 112 && t.y < 140) { const i = Math.round((t.x - 32) / 32); if (i >= 0 && i <= max) { if (i === G.sel) go = true; else { G.sel = i; G.sfx('menu'); G.initWeather(STAGES[i].theme); } } }
   }
   if (moved) {
@@ -419,6 +505,13 @@ function updateMap(taps) {
   for (const t of G.texts) t.life--; G.texts = G.texts.filter(t => t.life > 0);
   if (go) { G.sfx('select'); const i = G.sel; transition(() => G.startStage(i)); }
   else if (opt) { G.state = 'options'; G.menu = optionsMenu(goMap); }
+  else if (swap) {
+    const cur = CHARS.findIndex(c => c.id === (G.save.char || 'pip'));
+    for (let k = 1; k <= CHARS.length; k++) {
+      const c = CHARS[(cur + k) % CHARS.length];
+      if (c.unlock()) { if (c.id !== (G.save.char || 'pip')) { G.save.char = c.id; G.writeSave(); G.sfx('select'); } else G.sfx('bump'); break; }
+    }
+  }
   else if (shop) { G.sfx('select'); openShop(); }
   else if (ride) {
     if (bonusUnlocked()) { G.sfx('select'); transition(startBonus); }
@@ -662,7 +755,7 @@ function drawTitle() {
   const T = Art.tiles[0];
   for (let x = -(Math.floor(G.titleX * 2) % 16); x < VW; x += 16) { ctx.drawImage(T.top[(x >> 4) & 3], x, 164); }
   const fr = 'run' + (Math.floor(G.frame / 6) % 4);
-  ctx.drawImage(Art.pip[fr].r, 60, 150);
+  ctx.drawImage(hero().spr[fr].r, 60, 150);
   ctx.drawImage(Art.enemySprites[0].walker[Math.floor(G.frame / 10) % 2].l, 250 - (G.frame % 400) * 0.2, 152);
   G.drawWeather(ctx);
   drawLogo(30);
@@ -712,6 +805,7 @@ function drawMap() {
   const tp = G.save.tapes[st.id] || [false, false, false];
   if (!st.boss) for (let i = 0; i < 3; i++) ctx.drawImage(tp[i] ? Art.tape : Art.tapeEmpty, 139 + i * 14, 68);
   else Text.draw(ctx, 'STOMP THE MONITOR WHEN IT CRASHES DOWN', 160, 70, '#ff9be0', 1, 'c');
+  { const h = hero(); ctx.drawImage(h.spr.idle.r, 250, 40 + Math.round(Math.sin(G.frame * 0.1))); Text.draw(ctx, h.name, 256, 58, '#ffd84a', 1, 'c'); Text.draw(ctx, CHARS.length > 1 ? 'V SWAP' : '', 256, 66, '#8a82b0', 1, 'c'); }
   const best = G.save.best[st.id], rank = G.save.ranks[st.id];
   Text.draw(ctx, 'BEST ' + (best ? fmtTime(best) : '--:--'), 120, 84, '#ffffff', 1, 'c');
   Text.draw(ctx, 'RANK ' + (rank || '-'), 200, 84, rank === 'S' ? '#ffd84a' : '#ffffff', 1, 'c');
@@ -730,7 +824,7 @@ function drawMap() {
     if (locked) { ctx.fillStyle = '#6a6290'; ctx.fillRect(x - 2, y - 1, 4, 3); ctx.fillRect(x - 1, y - 3, 2, 2); }
     if (i === G.sel) {
       const b = Math.round(Math.sin(G.frame * 0.15) * 2);
-      ctx.drawImage(Art.pip.idle.r, x - 6, y - 24 + b);
+      ctx.drawImage(hero().spr.idle.r, x - 6, y - 24 + b);
       ctx.strokeStyle = '#ffffff'; ctx.strokeRect(x - 8.5, y - 8.5, 17, 17);
     }
   }
@@ -795,7 +889,7 @@ function drawEnding() {
   const off = Math.max(0, 200 - G.endT * 0.6);
   ctx.fillStyle = 'rgba(8,4,20,.55)'; ctx.fillRect(30, 0, 260, VH);
   lines.forEach((l, i) => Text.draw(ctx, l, 160, 20 + off + i * 12, l === 'MERRY CHRISTMAS!' ? '#ffd84a' : '#ffffff', l === 'MERRY CHRISTMAS!' ? 2 : 1, 'c'));
-  ctx.drawImage(Art.pip['run' + (Math.floor(G.frame / 6) % 4)].r, 150, 152);
+  ctx.drawImage(hero().spr['run' + (Math.floor(G.frame / 6) % 4)].r, 150, 152);
   if (G.endT > 400 && G.frame % 60 < 40) Text.draw(ctx, 'PRESS A', 160, 170, '#ff3d8b', 1, 'c');
 }
 
@@ -834,11 +928,13 @@ function render() {
     case 'unlock': drawUnlock(); break;
     case 'shop': drawShop(); break;
     case 'bonus': drawBonus(); break;
+    case 'trophies': drawTrophies(); break;
     case 'ending': drawEnding(); break;
   }
   if (G.state === 'pause' || G.state === 'play') G.lastBg = 'play';
   else if (G.state !== 'options') G.lastBg = G.state;
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + G.flash * 0.12 + ')'; ctx.fillRect(0, 0, VW, VH); G.flash--; }
+  drawToasts();
   drawFade();
 
   // to the screen, with optional CRT treatment

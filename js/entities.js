@@ -71,7 +71,7 @@ class Player {
       if (G.frame % 2 === 0) this.trail.push({ x: this.x, y: this.y, f: this.face, life: 12 });
       if (this.dashT === 0) this.vx *= 0.5;
     } else {
-      const max = G.save.upg.turbo ? 2.3 : 2.05, acc = this.onGround ? 0.3 : 0.2;
+      const max = hero().speed * (G.save.upg.turbo ? 1.12 : 1), acc = this.onGround ? 0.3 : 0.2;
       if (dir) {
         this.face = dir;
         if (Math.abs(this.vx) < max || sign(this.vx) !== dir) this.vx += dir * acc;
@@ -80,7 +80,7 @@ class Player {
         const fr = this.onGround ? th.friction : 0.08;
         this.vx = Math.abs(this.vx) <= fr ? 0 : this.vx - sign(this.vx) * fr;
       }
-      this.vy = Math.min(this.vy + 0.32, 5.6);
+      this.vy = Math.min(this.vy + hero().grav, 5.6);
     }
 
     // jumping
@@ -89,7 +89,7 @@ class Player {
     if (this.jbuf > 0) {
       const onPlat = this.onGround && this.standingOnPlat(L);
       if (I.down && onPlat) { this.dropT = 12; this.jbuf = 0; this.y += 1; }
-      else if (this.coyote > 0) { this.jump(-5.9); G.sfx('jump'); this.coyote = 0; }
+      else if (this.coyote > 0) { this.jump(hero().jump); G.sfx('jump'); this.coyote = 0; }
       else if (this.airJumps > 0 && this.dashT === 0) {
         this.airJumps--; this.jump(-5.3); G.sfx('djump');
         for (let i = 0; i < 10; i++) G.part(this.x + 4, this.y + 12, (Math.random() - 0.5) * 2, Math.random() * 1.5, '#ffd84a', 20);
@@ -156,13 +156,13 @@ class Player {
   draw(ctx, G, cx, cy) {
     for (const t of this.trail) {
       ctx.globalAlpha = t.life / 24;
-      ctx.drawImage(Art.pip.fall.w, Math.round(t.x - 2 - cx), Math.round(t.y - 2 - cy));
+      ctx.drawImage(hero().spr.fall.w, Math.round(t.x - 2 - cx), Math.round(t.y - 2 - cy));
     }
     ctx.globalAlpha = 1;
     if (this.inv > 0 && Math.floor(this.inv / 3) % 2) return;
     let f = this.frame();
     if (f === 'idle' && G.frame % 180 < 6) f = 'blink';
-    const set = Art.pip[f], img = this.dashT > 0 ? (this.face > 0 ? set.w : set.wl) : (this.face > 0 ? set.r : set.l);
+    const set = hero().spr[f], img = this.dashT > 0 ? (this.face > 0 ? set.w : set.wl) : (this.face > 0 ? set.r : set.l);
     const w = 12 * this.sx, h = 14 * this.sy;
     ctx.drawImage(img, Math.round(this.x + 4 - w / 2 - cx), Math.round(this.y + 12 - h - cy), Math.round(w), Math.round(h));
   }

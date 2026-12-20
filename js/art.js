@@ -45,6 +45,14 @@ const Art = (() => {
   // blink frame
   const blinkTop = PIP_TOP.slice(); blinkTop[5] = '..kskCCCCCk.';
   pip.blink = spriteSet([...blinkTop, ...PIP_LEGS.idle], PIP_PAL);
+  // the other tin couriers are palette swaps with their own handling (see CHARS in game.js)
+  function courier(pal) { const o = {}; for (const k in PIP_LEGS) o[k] = spriteSet([...PIP_TOP, ...PIP_LEGS[k]], pal);
+    o.blink = spriteSet([...blinkTop, ...PIP_LEGS.idle], pal); return o; }
+  const chars = {
+    pip,
+    bolt: courier(Object.assign({}, PIP_PAL, { r: '#2f7bff', R: '#1a3a9a', c: '#ffb020', C: '#c06010', y: '#ff3d5a', s: '#d8dde8' })),
+    dot: courier(Object.assign({}, PIP_PAL, { r: '#2fd07a', R: '#1a7a44', c: '#ff7ad0', C: '#b03a8a', y: '#7dff7a', s: '#e8e0f0', S: '#9a86b8' }))
+  };
 
   // ---------------------------------------------------------------- enemies
   const WALK_BODY = ['....yyy.....', '.....y......', '...kkkkkk...', '..kbbbbbbk..', '.kbwwbbwwbk.', '.kbwebbwebk.',
@@ -432,5 +440,5 @@ const Art = (() => {
   const bgCache = {};
   const bg = ti => bgCache[ti] || (bgCache[ti] = buildBG(ti));
 
-  return { pip, enemySprites, bit, tape, tapeEmpty, heart, heartEmpty, tiles, gift, giftUsed, spring, tree, bg, BGW };
+  return { pip, chars, enemySprites, bit, tape, tapeEmpty, heart, heartEmpty, tiles, gift, giftUsed, spring, tree, bg, BGW };
 })();
