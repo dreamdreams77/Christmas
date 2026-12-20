@@ -14,6 +14,8 @@ Every sprite, tile, backdrop, song and sound effect is generated in code.
 | ![Tin Titan guardian](screenshots/guardian.png) | ![The Cybergrid](screenshots/cybergrid.png) |
 | ![KRAMPUS.EXE says hello](screenshots/boss.png) | ![The secret Pocket Zone](screenshots/pocket.png) |
 
+![Enemies of every world](screenshots/enemies.png)
+
 ## Play
 
 Open `index.html` in any modern browser (phone or computer). Progress saves automatically in the browser.
@@ -49,7 +51,8 @@ Turn your phone sideways and tap **FULL** for the best view.
 - **Toy Shop:** bits you collect are banked when you clear a stage. Spend them on Extra Heart, Mega Heart,
   Bit Magnet, Lucky Ribbon (better gift blocks) and Turbo Sneakers.
 - Gift blocks, springs, crumbling blocks, checkpoint trees, stomp combos with impact pauses,
-  walkers, flyers, hoppers and turrets.
+  walkers, flyers, hoppers and turrets, with their own designs in each world (wind-up toys, shopping-cart
+  bots and winged floppy disks, pigeon bots, glitch cubes and virus orbs).
 - **A gimmick per world:** slippery snow in the Workshop, moving walkways in the Mall, updraft fans on the
   Rooftops and on/off blocks that swap every few seconds in the Cybergrid.
 - Chiptune soundtrack per world, with a Sound Test in Options (WebAudio pulse/triangle/noise channels).

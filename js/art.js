@@ -70,9 +70,31 @@ const Art = (() => {
     '..kkkkkkkk..', '...kBBBBk...', '..kBBBBBBk..', '.kBBBBBBBBk.', 'kkkkkkkkkkkk', 'kBBBBBBBBBBk'];
   const HOP = ['...kkkkkk...', '..kbbbbbbk..', '.kbwwbbwwbk.', '.kbwebbwebk.', 'kbbbbbbbbbbk', 'kbBBBBBBBBbk',
     '.kBBwwwwBBk.', '..kkkkkkkk..', '...kb..bk...', '..kkk..kkk..'];
+
+  // per-world walker and flyer designs (12 wide); r = right-facing
+  const WALKERS = {
+    mall: [ // shopping-cart bot
+      ['k...........', '.k..........', '..kkkkkkkkkk', '..kwbwbwbwbk', '..kbwbwbwbwk', '...kwbweewk.', '...kbwbwbek.', '....kkkkkk..', '....kBBBBk..', '....k....k..', '...kyk..kyk.', '....k....k..'],
+      ['k...........', '.k..........', '..kkkkkkkkkk', '..kwbwbwbwbk', '..kbwbwbwbwk', '...kwbweewk.', '...kbwbwbek.', '....kkkkkk..', '....kBBBBk..', '....k....k..', '...yky..yky.', '....k....k..']],
+    roof: [ // pigeon bot
+      ['............', '......kkk...', '.....kbbbk..', '.....kbwekyy', '....kbbbbk..', '..kkbbbbbk..', '.kBBBbbbbk..', 'kBBBBbbbbk..', '.kkBBbbbk...', '...kkkkk....', '....y..y....', '...yy.yy....'],
+      ['............', '......kkk...', '.....kbbbk..', '.....kbwekyy', '....kbbbbk..', '..kkbbbbbk..', '.kBBBbbbbk..', 'kBBBBbbbbk..', '.kkBBbbbk...', '...kkkkk....', '.....yy.....', '....yy.yy...']],
+    cyber: [ // glitch cube
+      ['..kkkkkkkk..', '.kbbbbbbbbk.', 'kbwbbbbbbwbk', 'kbbweebweebk', 'kbbbbbbbbbbk', 'kbbbyyyybbbk', 'kbbbbbbbbbbk', 'kBbBbBbBbBbk', '.kBBBBBBBBk.', '..kkkkkkkk..', '..k..kk..k..', '.kk......kk.'],
+      ['..kkkkkkkk..', '.kbbbbbbbbk.', 'kbwbbbbbbwbk', 'kbbweebweebk', '.kbbbbbbbbbbk'.slice(0, 12), 'kbbbyyyybbbk', 'kbbbbbbbbbbk', 'kBbBbBbBbBbk', '.kBBBBBBBBk.', '..kkkkkkkk..', '...k.kk.k...', '...kk..kk...']]
+  };
+  const FLYERS = {
+    mall: [ // winged floppy disk
+      ['w..........w', 'ww.kkkkkk.ww', '.wwkbbbbkww.', '...kbwwbk...', '...kbeebk...', '...kbbbbk...', '...kByyBk...', '...kkkkkk...'],
+      ['...kkkkkk...', '...kbbbbk...', '.wwkbwwbkww.', 'ww.kbeebk.ww', 'w..kbbbbk..w', '...kByyBk...', '...kkkkkk...', '............']],
+    cyber: [ // virus orb
+      ['..w.kkkk.w..', '...kbbbbk...', 'w.kbweewbk.w', '.kbbbbbbbbk.', 'w.kbbBBbbk.w', '...kbbbbk...', '..w.kkkk.w..', '............'],
+      ['.w..kkkk..w.', 'w..kbbbbk..w', '..kbweewbk..', '.kbbbbbbbbk.', '..kbbBBbbk..', 'w..kbbbbk..w', '.w..kkkk..w.', '............']]
+  };
+  FLYERS.boss = FLYERS.cyber;
   const enemySprites = THEMES.map(t => ({
-    walker: t.walker ? WALK_LEGS.map(l => spriteSet([...WALK_BODY, ...l], t.walker)) : null,
-    flyer: t.flyer ? FLY.map(f => spriteSet(f, t.flyer)) : null,
+    walker: t.walker ? (WALKERS[t.key] ? WALKERS[t.key].map(f => spriteSet(f, t.walker)) : WALK_LEGS.map(l => spriteSet([...WALK_BODY, ...l], t.walker))) : null,
+    flyer: t.flyer ? (FLYERS[t.key] || FLY).map(f => spriteSet(f, t.flyer)) : null,
     turret: t.turret ? spriteSet(TURRET, t.turret) : null,
     hopper: t.turret ? spriteSet(HOP, Object.assign({ e: '#1a1030' }, t.turret)) : null
   }));
