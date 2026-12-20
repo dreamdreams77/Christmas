@@ -122,6 +122,18 @@ const G = {
       }
     }
     if (L.stage.boss) { this.boss = new Boss(); this.enemies.push(this.boss); } else this.boss = null;
+    // tutorial and hint signposts (placed by column on solid floor)
+    const T = Input.isTouch, sign = (col, lines) => { if (isSolid(tileAt(L, col, 10)) && !isSolid(tileAt(L, col, 9))) this.props.push(new Sign(col * TILE, 9 * TILE, lines)); };
+    if (i === 0) {
+      sign(5, [T ? 'USE THE D-PAD TO RUN' : 'ARROWS OR A/D TO RUN']);
+      sign(17, [T ? 'TAP A TO JUMP' : 'Z OR SPACE TO JUMP', 'HOLD IT TO JUMP HIGHER']);
+      sign(50, ['STOMP ENEMIES FROM ABOVE', 'CHAIN STOMPS FOR COMBOS']);
+      sign(69, ['TREES ARE CHECKPOINTS', 'AND REFILL YOUR HEARTS']);
+      sign(96, ['MIXTAPES HIDE OFF THE PATH', 'LOOK HIGH AND LOW!']);
+      sign(132, ['REACH THE GIFT TO WIN']);
+    } else if (i === 2) sign(5, ['ROCKET BOOTS ONLINE:', 'JUMP AGAIN IN MID-AIR']);
+    else if (i === 4) sign(5, ['TURBO CHIP ONLINE:', (T ? 'B' : 'X') + ' TO DASH THROUGH FOES']);
+    else if (i === 1) sign(5, [T ? 'DOWN + A' : 'DOWN + JUMP', 'DROPS THROUGH PLATFORMS']);
     this.cam.x = 0; this.cam.y = 12;
     this.initWeather(L.theme);
     this.pager = null;

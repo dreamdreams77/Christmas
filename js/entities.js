@@ -386,6 +386,29 @@ class Guardian {
   }
 }
 
+// wooden signpost with a tip that pops up when you walk past
+class Sign {
+  constructor(x, y, lines) { this.x = x + 2; this.y = y + 2; this.w = 12; this.h = 14; this.lines = lines; this.kind = 'sign'; this.near = 0; }
+  update(G) {
+    const p = G.player, close = Math.abs(p.x + 4 - (this.x + 6)) < 40 && Math.abs(p.y - this.y) < 48;
+    this.near = clamp(this.near + (close ? 0.15 : -0.15), 0, 1);
+  }
+  draw(ctx, G, cx, cy) {
+    const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
+    ctx.fillStyle = '#1a1030'; ctx.fillRect(x + 5, y + 6, 3, 8); ctx.fillRect(x - 1, y - 1, 15, 9);
+    ctx.fillStyle = '#a0683a'; ctx.fillRect(x, y, 13, 7); ctx.fillStyle = '#7a4a24'; ctx.fillRect(x + 6, y + 7, 1, 7); ctx.fillRect(x, y + 5, 13, 2);
+    ctx.fillStyle = '#e8c08a'; ctx.fillRect(x + 2, y + 2, 9, 1); ctx.fillRect(x + 2, y + 4, 6, 1);
+    if (this.near <= 0) return;
+    const w = Math.max(...this.lines.map(l => Text.width(l))) + 10, h = this.lines.length * 9 + 7;
+    const bx = clamp(x + 6 - w / 2, 2, VW - w - 2), by = y - h - 8 - Math.round((1 - this.near) * 6);
+    ctx.globalAlpha = this.near;
+    ctx.fillStyle = '#1a1030'; ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
+    ctx.fillStyle = '#fff4e0'; ctx.fillRect(bx, by, w, h);
+    ctx.fillStyle = '#fff4e0'; ctx.fillRect(x + 4, by + h, 5, 3); ctx.fillStyle = '#1a1030'; ctx.fillRect(x + 3, by + h, 1, 3); ctx.fillRect(x + 9, by + h, 1, 3);
+    this.lines.forEach((l, i) => Text.draw(ctx, l, bx + 5, by + 4 + i * 9, '#1a1030', 1, 'l', null));
+    ctx.globalAlpha = 1;
+  }
+}
 class Fan {
   constructor(x, y) { this.x = x; this.y = y; this.w = 16; this.h = 16; this.kind = 'fan'; this.t = 0; this.reach = 120; }
   update(G) {

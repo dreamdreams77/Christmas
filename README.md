@@ -56,7 +56,8 @@ Turn your phone sideways and tap **FULL** for the best view.
   bots and winged floppy disks, pigeon bots, glitch cubes and virus orbs).
 - **A gimmick per world:** slippery snow in the Workshop, moving walkways in the Mall, updraft fans on the
   Rooftops and on/off blocks that swap every few seconds in the Cybergrid.
-- Chiptune soundtrack per world, with a Sound Test in Options (WebAudio pulse/triangle/noise channels).
+- Tutorial signposts in the first stage, and hint signs when you unlock a new move.
+- Chiptune soundtrack per world (8-bar songs with a second section), with a Sound Test in Options (WebAudio pulse/triangle/noise channels).
 - Story beats: pager messages from HQ as you enter each world, an error-window greeting from the final boss
   and a blue crash screen when it goes down. Shooting stars and a sleigh crossing the moon in the sky.
 - A foreground scenery layer in every world for extra depth.
