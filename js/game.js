@@ -1068,14 +1068,43 @@ function drawUnlock() {
 function drawEnding() {
   drawBG(0, G.endT * 0.8, 12);
   G.drawWeather(ctx);
-  const total = Object.values(G.save.tapes).reduce((a, t) => a + t.filter(Boolean).length, 0);
+  const total = tapeCount();
   const lines = ['THE GLITCH FADES TO STATIC.', '', 'PIP CARRIES THE LAST GIFT HOME', 'JUST AS THE CLOCK STRIKES TWELVE.', '', 'MERRY CHRISTMAS!', '',
-    'MIXTAPES FOUND: ' + total + '/' + TOTAL_TAPES, total < TOTAL_TAPES ? 'SOME TAPES ARE STILL OUT THERE...' : 'EVERY TAPE FOUND. TOTALLY RADICAL.', '', 'THANK YOU FOR PLAYING'];
-  const off = Math.max(0, 200 - G.endT * 0.6);
-  ctx.fillStyle = 'rgba(8,4,20,.55)'; ctx.fillRect(30, 0, 260, VH);
+    'MIXTAPES FOUND: ' + total + '/' + TOTAL_TAPES, total < TOTAL_TAPES ? 'SOME TAPES ARE STILL OUT THERE...' : 'EVERY TAPE FOUND. TOTALLY RADICAL.'];
+  ctx.fillStyle = 'rgba(8,4,20,.6)'; ctx.fillRect(30, 0, 260, VH);
+  // story text, then the cast roll scrolls up underneath it
+  const scroll = Math.max(0, G.endT - 300) * 0.45;
+  const off = Math.max(0, 200 - G.endT * 0.6) - scroll;
   lines.forEach((l, i) => Text.draw(ctx, l, 160, 20 + off + i * 12, l === 'MERRY CHRISTMAS!' ? '#ffd84a' : '#ffffff', l === 'MERRY CHRISTMAS!' ? 2 : 1, 'c'));
-  ctx.drawImage(hero().spr['run' + (Math.floor(G.frame / 6) % 4)].r, 150, 152);
-  if (G.endT > 400 && G.frame % 60 < 40) Text.draw(ctx, 'PRESS A', 160, 170, '#ff3d8b', 1, 'c');
+  const E = Art.enemySprites, an = Math.floor(G.frame / 10) % 2;
+  const cast = [
+    ['THE COURIERS', null], ['PIP', Art.chars.pip.idle.r], ['BOLT', Art.chars.bolt.idle.r], ['DOT', Art.chars.dot.idle.r],
+    ['THE TROUBLEMAKERS', null], ['CLACKER', E[0].walker[an].r], ['SNOW DRONE', E[0].flyer[an].r], ['CART BOT', E[1].walker[an].r],
+    ['FLOPPY FLYER', E[1].flyer[an].r], ['PIGEON BOT', E[2].walker[an].r], ['BAT DRONE', E[2].flyer[an].r], ['GLITCH CUBE', E[3].walker[an].r],
+    ['VIRUS ORB', E[3].flyer[an].r], ['HOPPER', E[1].hopper.r], ['TURRET', E[2].turret.r],
+    ['THE GUARDIANS', null], ['TIN TITAN', E[0].walker[an].r, 2], ['CART KING', E[1].walker[an].r, 2], ['NEON GARGOYLE', E[2].walker[an].r, 2], ['PIXEL OGRE', E[5].walker[an].r, 2],
+    ['AND INTRODUCING', null], ['KRAMPUS.EXE', 'boss'], ['', null], ['THANK YOU FOR PLAYING', null], ['SLEIGHBYTE ' + "'96", null]
+  ];
+  let y = 20 + off + lines.length * 12 + 40;
+  for (const [name, spr, z] of cast) {
+    if (y > -30 && y < VH + 10) {
+      if (!spr) Text.draw(ctx, name, 160, y, name.startsWith('THANK') || name.startsWith('SLEIGH') ? '#ffd84a' : '#ff9be0', 1, 'c');
+      else if (spr === 'boss') {
+        const x = 110, yy = y - 8;
+        ctx.fillStyle = '#d8cfb0'; ctx.fillRect(x, yy, 20, 15); ctx.fillStyle = '#10061a'; ctx.fillRect(x + 2, yy + 2, 16, 10);
+        ctx.fillStyle = '#ff3d5a'; ctx.fillRect(x + 4, yy + 5, 3, 2); ctx.fillRect(x + 13, yy + 5, 3, 2);
+        ctx.fillStyle = '#3a2018'; ctx.fillRect(x - 2, yy - 4, 2, 6); ctx.fillRect(x + 20, yy - 4, 2, 6);
+        Text.draw(ctx, name, 140, y, '#ff3d5a', 1, 'l');
+      } else {
+        const sz = (z || 1) * 12;
+        ctx.drawImage(spr, 124 - sz, y + 4 - sz, sz, Math.round(spr.height * sz / 12));
+        Text.draw(ctx, name, 140, y, '#ffffff', 1, 'l');
+      }
+    }
+    y += spr ? (z ? 28 : 18) : 16;
+  }
+  ctx.drawImage(hero().spr['run' + (Math.floor(G.frame / 6) % 4)].r, 10, 160);
+  if (G.endT > 400 && G.frame % 60 < 40) Text.draw(ctx, 'PRESS A', 300, 172, '#ff3d8b', 1, 'r');
 }
 
 function drawFade() {
