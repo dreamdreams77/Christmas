@@ -110,6 +110,8 @@ const Art = (() => {
   const tape = buildSprite(['kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kwrrrrrrrrwk', 'kwkkwwwwkkwk', 'kwkkwwwwkkwk', 'kwwwwwwwwwwk', 'kwwkkkkkkwwk', 'kkkkkkkkkkkk'],
     { k: K, w: '#f4ecd8', r: '#ff3d8b' });
   const tapeEmpty = buildSprite(['kkkkkkkkkkkk', 'k..........k', 'k..........k', 'k..........k', 'k..........k', 'k..........k', 'k..........k', 'kkkkkkkkkkkk'], { k: '#6a6290' });
+  const walkman = buildSprite(['..kkkkkk..', '.k......k.', 'kok....kok', 'kok....kok', '.kkkkkkkk.', '.kbbbbbbk.', '.kbwwwwbk.', '.kbwkkwbk.', '.kbbbbbbk.', '.kkkkkkkk.'],
+    { k: K, o: '#ffb03a', b: '#3a7bff', w: '#9fd0ff' });
   const HEART = ['.kk.kk..', 'kwrkrrk.', 'krrrrrk.', 'krrrrrk.', '.krrrk..', '..krk...', '...k....'];
   const heart = buildSprite(HEART, { k: K, r: '#ff3d5a', w: '#ffd0d8' });
   const heartEmpty = buildSprite(HEART, { k: K, r: '#3a2a5a', w: '#5a4a7a' });
@@ -512,5 +514,5 @@ const Art = (() => {
   const bgCache = {};
   const bg = ti => bgCache[ti] || (bgCache[ti] = buildBG(ti));
 
-  return { pip, chars, enemySprites, bit, tape, tapeEmpty, heart, heartEmpty, tiles, gift, giftUsed, spring, tree, bg, glow, BGW };
+  return { pip, chars, enemySprites, bit, tape, tapeEmpty, heart, heartEmpty, tiles, gift, giftUsed, spring, tree, bg, glow, walkman, BGW };
 })();

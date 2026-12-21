@@ -47,9 +47,13 @@ Turn your phone sideways and tap **FULL** for the best view.
   sleigh. Dodge chimneys and icicles, grab bits for the Toy Shop, beat your best.
 - **Three tin couriers:** Pip (all-rounder), Bolt (fast, lower jump, unlocked by clearing World 2) and
   Dot (floaty, high jump, unlocked by finding 12 mixtapes). Press down on the stage select to swap.
-- **Trophy Room:** 12 trophies to earn, with a pop-up when you get one (Options > Trophies).
+- **Trophy Room:** 14 trophies to earn, with a pop-up when you get one (Options > Trophies).
 - **Daily Run:** an arcade island on the map (after World 1) holds a stage with a new layout and world every
   day, with its own best time.
+- **Walkman power-up:** one gift block in every stage hides a Walkman. Grab it for 8 seconds of its own
+  theme tune, extra speed and a rainbow trail, and anything you touch gets taken out.
+- **City lights:** windows, neon signs and rooftop beacons glow and flicker (toggle in Options). On phones,
+  Options also sets the touch button size and a left-handed layout.
 - **Race your ghost:** every stage replays your best run as a see-through ghost (toggle in Options). Each
   stage shows its S-rank target time, and the results screen has a quick Retry (B).
 - **Midnight Mode:** beat the game to unlock a harder replay with faster enemies (toggle in Options).

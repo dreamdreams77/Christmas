@@ -9,7 +9,7 @@ const ABILITIES = {
 };
 
 const SOUND_TEST = [['title', 'TITLE'], ['map', 'STAGE SELECT'], ['w1', 'FROSTBYTE'], ['w2', 'NEON MALL'], ['w3', 'ROOFTOPS'],
-  ['w4', 'CYBERGRID'], ['boss', 'KRAMPUS.EXE'], ['w5', 'POCKET ZONE'], ['end', 'ENDING']];
+  ['w4', 'CYBERGRID'], ['boss', 'KRAMPUS.EXE'], ['w5', 'POCKET ZONE'], ['power', 'WALKMAN'], ['end', 'ENDING']];
 
 const CHARS = [
   { id: 'pip', name: 'PIP', desc: 'ALL-ROUNDER', speed: 2.05, jump: -5.9, grav: 0.32, unlock: () => true, how: '' },
@@ -31,7 +31,9 @@ const TROPHIES = [
   { id: 'sleigh', name: 'SLEIGH PRO', desc: 'FINISH THE SLEIGH RIDE' },
   { id: 'guard', name: 'GUARDIAN BANE', desc: 'BEAT ALL THREE GUARDIANS' },
   { id: 'purge', name: 'SYSTEM PURGE', desc: 'DELETE KRAMPUS.EXE' },
-  { id: 'midnight', name: 'MIDNIGHT RUNNER', desc: 'CLEAR A STAGE IN MIDNIGHT MODE' }
+  { id: 'midnight', name: 'MIDNIGHT RUNNER', desc: 'CLEAR A STAGE IN MIDNIGHT MODE' },
+  { id: 'walkman', name: 'WALKMAN WARRIOR', desc: 'TAKE OUT 5 ENEMIES ON ONE WALKMAN' },
+  { id: 'daily', name: 'DAILY DRIVER', desc: 'CLEAR A DAILY RUN' }
 ];
 
 const PAGES = [
@@ -140,6 +142,9 @@ const G = {
     const firstOfWorld = { 0: 0, 2: 1, 4: 2, 6: 3, 9: 4 }[i];
     this.save.seen = this.save.seen || {};
     if (firstOfWorld !== undefined && !this.save.seen[i]) { this.save.seen[i] = true; this.writeSave(); this.pager = { lines: PAGES[firstOfWorld], t: -100 }; }
+    const gifts = []; L.tiles.forEach((t, k) => { if (t === T_GIFT) gifts.push(k); });
+    this.walkGift = gifts.length ? gifts[Math.floor(Math.random() * gifts.length)] : -1;
+    this.power = 0; this.powerKills = 0;
     Sound.play(THEMES[L.theme].song);
     this.state = 'play';
   },
@@ -147,11 +152,12 @@ const G = {
     const c = this.run.check;
     const p = new Player(c.x, c.y);
     p.inv = 90; this.player = p; this.bullets = [];
+    if (this.power > 0) { this.power = 0; Sound.play(THEMES[this.level.theme].song); }
     this.run.hp = this.run.maxHp;
   },
   hurt(spike) {
     const p = this.player;
-    if (p.inv > 0 || (p.dashT > 0 && !spike) || this.state !== 'play') return;
+    if (p.inv > 0 || (p.dashT > 0 && !spike) || (this.power > 0 && !spike) || this.state !== 'play') return;
     this.run.hp--; p.inv = 90; p.vx = -p.face * 2.5; p.vy = spike ? -5.5 : -3.5; p.dashT = 0;
     this.sfx('hurt'); this.shake(5); this.flash = 4; this.hitStop = 6;
     if (this.run.hp <= 0) this.die();
@@ -178,6 +184,9 @@ const G = {
     this.run.bits += gain;
     this.popText(tx * TILE + 8, ty * TILE - 4, '+' + gain, '#ffd84a');
     for (let i = 0; i < 5; i++) this.part(tx * TILE + 8, ty * TILE, (Math.random() - 0.5) * 2, -2 - Math.random() * 2, '#ffd84a', 30, 0.15, 2);
+    if (ty * L.w + tx === this.walkGift || (!this.power && Math.random() < 0.04)) {
+      this.walkGift = -1; this.pickups.push(new Pickup('walk', tx * TILE, (ty - 1) * TILE)); return;
+    }
     if (this.run.hp < this.run.maxHp && Math.random() < (this.save.upg.lucky ? 0.75 : 0.4)) {
       const h = new Pickup('heart', tx * TILE, (ty - 1) * TILE); this.pickups.push(h);
     }
@@ -235,6 +244,7 @@ const G = {
     else s.cleared = Math.max(s.cleared, r.index + 1);
     s.wallet = (s.wallet || 0) + r.bits;
     if (s.midnight) this.award('midnight');
+    if (st.daily) this.award('daily');
     this.writeSave();
     this.result = { id, index: r.index, time: r.time, bits: r.bits, tapes, deaths: r.deaths, rank, newBest, unlock: before < s.cleared ? ABILITIES[s.cleared] : null, t: 0 };
     this.state = 'clear';
@@ -442,8 +452,8 @@ function drawTrophies() {
   const have = G.save.trophies || {}, got = TROPHIES.filter(t => have[t.id]).length;
   Text.draw(ctx, 'TROPHY ROOM  ' + got + '/' + TROPHIES.length, 160, 8, '#ffd84a', 1, 'c');
   TROPHIES.forEach((t, i) => {
-    const x = 14 + (i % 2) * 150, y = 22 + Math.floor(i / 2) * 20, on = have[t.id], sel = i === G.trophySel;
-    ctx.fillStyle = sel ? 'rgba(255,61,139,.3)' : 'rgba(255,255,255,.05)'; ctx.fillRect(x, y, 144, 17);
+    const x = 14 + (i % 2) * 150, y = 19 + Math.floor(i / 2) * 18, on = have[t.id], sel = i === G.trophySel;
+    ctx.fillStyle = sel ? 'rgba(255,61,139,.3)' : 'rgba(255,255,255,.05)'; ctx.fillRect(x, y, 144, 16);
     // little cup
     ctx.fillStyle = on ? '#ffd84a' : '#3a2a5a'; ctx.fillRect(x + 4, y + 3, 9, 6); ctx.fillRect(x + 7, y + 9, 3, 3); ctx.fillRect(x + 5, y + 12, 7, 2);
     ctx.fillRect(x + 2, y + 4, 2, 3); ctx.fillRect(x + 13, y + 4, 2, 3);
@@ -451,7 +461,7 @@ function drawTrophies() {
     Text.draw(ctx, on ? t.name : '???', x + 20, y + 6, on ? '#ffffff' : '#6a6290');
   });
   const t = TROPHIES[G.trophySel];
-  Text.draw(ctx, t.desc, 160, 148, '#9fe3ff', 1, 'c');
+  Text.draw(ctx, t.desc, 160, 151, '#9fe3ff', 1, 'c');
   Text.draw(ctx, 'PRESS A TO GO BACK', 160, 164, '#8a82b0', 1, 'c');
 }
 function drawToasts() {
@@ -598,6 +608,12 @@ function updatePlay() {
   G.player.update(G);
   if (G.state !== 'play') return;
   const p = G.player;
+  if (G.power > 0) {
+    G.power--; Sound.play('power');
+    if (G.frame % 2 === 0) G.part(p.x + p.w / 2, p.y + p.h - 3, -p.vx * 0.2, -0.3, ['#ff3d5a', '#ffd84a', '#7dff7a', '#5ef0ff', '#ff6fae'][Math.floor(G.frame / 2) % 5], 20, 0, 2);
+    if (G.power < 120 && G.power % 20 === 0) G.sfx('menu');
+    if (G.power === 0) Sound.play(THEMES[L.theme].song);
+  }
 
   for (const e of G.enemies) {
     if (e.dead) continue;
@@ -609,7 +625,8 @@ function updatePlay() {
       else G.hurt();
       continue;
     }
-    if (p.dashT > 0) G.kill(e);
+    if (G.power > 0) { G.kill(e); if (++G.powerKills >= 5) G.award('walkman'); }
+    else if (p.dashT > 0) G.kill(e);
     else if (p.vy > 0 && p.y + p.h - e.y < 9) {
       G.kill(e);
       p.vy = Input.cur.jump ? -6.4 : -4.3; p.jumpHeld = Input.cur.jump;
@@ -618,7 +635,7 @@ function updatePlay() {
   }
   G.enemies = G.enemies.filter(e => !e.dead);
 
-  for (const b of G.bullets) { b.update(G); if (!b.dead && !b.harmless && overlap(p, b)) { if (!(b instanceof Laser)) b.dead = true; G.hurt(); } }
+  for (const b of G.bullets) { b.update(G); if (!b.dead && !b.harmless && overlap(p, b)) { if (!(b instanceof Laser)) { b.dead = true; if (G.power > 0) G.burst(b.x, b.y, '#ffd84a', 6); } G.hurt(); } }
   G.bullets = G.bullets.filter(b => !b.dead);
 
   G.updateCrumbles();
@@ -645,6 +662,10 @@ function updatePlay() {
     if (k.dead || !overlap(p, k)) continue;
     k.dead = true;
     if (k.kind === 'bit') { r.bits++; G.sfx('bit'); G.burst(k.x + 4, k.y + 4, '#ffd84a', 5); }
+    else if (k.kind === 'walk') {
+      G.power = 480; G.powerKills = 0; G.sfx('power'); Sound.play('power'); G.flash = 3;
+      G.burst(k.x + 4, k.y + 4, '#5ef0ff', 18); G.popText(k.x + 4, k.y - 6, 'WALKMAN! TUNE IN', '#5ef0ff');
+    }
     else if (k.kind === 'heart') { r.hp = Math.min(r.maxHp, r.hp + 1); G.sfx('heart'); G.popText(k.x + 4, k.y, '+1 HP', '#ff5a6e'); }
     else if (k.kind === 'tape') {
       r.tapes[k.n] = true; G.sfx('tape'); G.flash = 3;
@@ -813,6 +834,11 @@ function drawLevel() {
       ctx.globalAlpha = 1;
     }
   }
+  if (G.state !== 'dead' && G.power > 0) {
+    const pl = G.player, gc = ['#ff3d5a', '#ffd84a', '#7dff7a', '#5ef0ff'][Math.floor(G.frame / 6) % 4];
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8;
+    ctx.drawImage(Art.glow(gc, 16), Math.round(pl.x + pl.w / 2 - cx - 16), Math.round(pl.y + pl.h / 2 - cy - 16)); ctx.restore();
+  }
   if (G.state !== 'dead') G.player.draw(ctx, G, cx, cy);
   for (const b of G.bullets) b.draw(ctx, G, cx, cy);
   for (const p of G.parts) { ctx.globalAlpha = Math.min(1, p.life / p.max * 1.5); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x - cx), Math.round(p.y - cy), p.s, p.s); }
@@ -837,6 +863,11 @@ function drawHUD() {
   Text.draw(ctx, fmtTime(r.time), 272, 4, '#ffffff', 1, 'r');
   if (!Input.isTouch) Text.draw(ctx, 'P PAUSE', 316, 4, '#6a6290', 1, 'r');
   if (Input.isTouch) { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(286, 2, 30, 9); Text.draw(ctx, 'II', 301, 4, '#fff', 1, 'c'); }
+  if (G.power > 0 && !(G.power < 120 && G.frame % 10 < 5)) {
+    ctx.drawImage(Art.walkman, 4, 17);
+    ctx.fillStyle = 'rgba(8,4,20,.7)'; ctx.fillRect(16, 20, 52, 5);
+    ctx.fillStyle = ['#ff3d5a', '#ffd84a', '#7dff7a', '#5ef0ff'][Math.floor(G.frame / 6) % 4]; ctx.fillRect(17, 21, Math.ceil(50 * G.power / 480), 3);
+  }
   const gd = G.guardian;
   if (gd && !gd.dead && gd.state !== 'sleep') {
     Text.draw(ctx, gd.name, 160, 18, th.accent, 1, 'c');

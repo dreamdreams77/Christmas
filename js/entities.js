@@ -71,7 +71,7 @@ class Player {
       if (G.frame % 2 === 0) this.trail.push({ x: this.x, y: this.y, f: this.face, life: 12 });
       if (this.dashT === 0) this.vx *= 0.5;
     } else {
-      const max = hero().speed * (G.save.upg.turbo ? 1.12 : 1), acc = this.onGround ? 0.3 : 0.2;
+      const max = hero().speed * (G.save.upg.turbo ? 1.12 : 1) * (G.power > 0 ? 1.15 : 1), acc = this.onGround ? 0.3 : 0.2;
       if (dir) {
         this.face = dir;
         if (Math.abs(this.vx) < max || sign(this.vx) !== dir) this.vx += dir * acc;
@@ -311,6 +311,10 @@ class Pickup {
     const x = Math.round(this.x - cx), y = Math.round(this.y - cy) + bob;
     if (this.kind === 'bit') ctx.drawImage(Art.bit[Math.floor(this.t / 7) % 4], x, y);
     else if (this.kind === 'heart') ctx.drawImage(Art.heart, x, y);
+    else if (this.kind === 'walk') {
+      ctx.globalAlpha = 0.3 + Math.sin(this.t * 0.15) * 0.15; ctx.fillStyle = ['#ff3d5a', '#ffd84a', '#5ef0ff', '#7dff7a'][Math.floor(this.t / 8) % 4];
+      ctx.fillRect(x - 3, y - 3, 14, 14); ctx.globalAlpha = 1; ctx.drawImage(Art.walkman, x - 1, y - 1);
+    }
     else if (this.kind === 'tape') {
       ctx.globalAlpha = 0.35 + Math.sin(this.t * 0.1) * 0.15; ctx.fillStyle = '#ff3d8b';
       ctx.fillRect(x - 2, y - 2, 16, 12); ctx.globalAlpha = 1;

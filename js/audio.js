@@ -77,6 +77,8 @@ const Sound = (() => {
       lead: 'E5 . G5 . E5 . A#5 . B5 - - - A#5 . G5 . F5 . A5 . F5 . C6 . B5 - - - A5 . F5 . E5 . G5 . E5 . A#5 . B5 - - - A#5 . G5 . D#5 . F#5 . A5 . F#5 . D#5 . B4 . D#5 - - -' },
     w5: { bpm: 140, chords: ['A:m', 'F:M', 'G:M', 'E:m'], arp: 'up', bass: 'oct', drums: 'k...s.k.k...s...',
       lead: 'A5 . C6 . E6 . C6 . A5 - G5 - E5 - - - F5 . A5 . C6 . A5 . F5 - E5 - C5 - - - G5 . B5 . D6 . B5 . G5 - A5 - B5 - - - E5 - G5 - B5 - E6 - D6 - B5 - G5 - E5 -' },
+    power: { bpm: 168, chords: ['C:M', 'A:m', 'F:M', 'G:M'], arp: 'up', bass: 'oct', drums: 'k.s.k.s.k.s.kss.', bell: true,
+      lead: 'C6 . E6 . G6 . E6 . C6 . E6 . G6 - - - A5 . C6 . E6 . C6 . A5 . C6 . E6 - - - F5 . A5 . C6 . A5 . F5 . A5 . C6 - - - G5 . B5 . D6 . G6 . F6 . D6 . B5 - - -' },
     end: { bpm: 100, chords: ['C:M', 'G:M', 'A:m', 'F:M'], arp: 'updown', bass: 'root', drums: 'k.......s.......', bell: true,
       lead: 'G5 - - - E5 - - - C5 - D5 - E5 - - - D5 - - - B4 - - - G4 - - - - - - - C5 - - - E5 - - - A5 - G5 - E5 - - - F5 - - - E5 - D5 - C5 - - - - - - -' }
   };
@@ -152,6 +154,7 @@ const Sound = (() => {
     bump: t => { osc('square', 160, t, 0.08, 0.3, sfxBus, 90); },
     check: t => [0, 7, 12].forEach((n, k) => osc('p25', mtof(76 + n), t + k * 0.08, 0.15, 0.2, sfxBus)),
     shoot: t => osc('p12', 900, t, 0.1, 0.15, sfxBus, 300),
+    power: t => [0, 4, 7, 12, 16, 19, 24].forEach((n, k) => osc('p25', mtof(67 + n), t + k * 0.045, 0.1, 0.2, sfxBus)),
     heart: t => [0, 5, 9].forEach((n, k) => osc('triangle', mtof(79 + n), t + k * 0.07, 0.14, 0.35, sfxBus)),
     menu: t => osc('p25', 880, t, 0.05, 0.15, sfxBus),
     select: t => { osc('p25', 660, t, 0.06, 0.2, sfxBus); osc('p25', 1320, t + 0.06, 0.1, 0.2, sfxBus); },
