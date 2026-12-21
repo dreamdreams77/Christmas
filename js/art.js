@@ -279,6 +279,16 @@ const Art = (() => {
     }
   }
   function layerCanvas() { return makeCanvas(BGW, VH); }
+  const glowCache = {};
+  function glow(col, r) {
+    const key = col + r;
+    if (glowCache[key]) return glowCache[key];
+    const [g, gx] = makeCanvas(r * 2, r * 2);
+    const gr = gx.createRadialGradient(r, r, 0, r, r, r);
+    gr.addColorStop(0, col + 'aa'); gr.addColorStop(0.35, col + '44'); gr.addColorStop(1, col + '00');
+    gx.fillStyle = gr; gx.fillRect(0, 0, r * 2, r * 2);
+    return (glowCache[key] = g);
+  }
   function wrapDraw(fn) { fn(0); fn(-BGW); } // draw at both ends for clean tiling
 
   function buildBG(ti) {
@@ -326,7 +336,7 @@ const Art = (() => {
       px.fillStyle = '#16164a'; px.fillRect(0, 158, BGW, 22);
       layers.push({ c: p, f: 0.22 });
       // workshops
-      const [w, wx] = layerCanvas();
+      const [w, wx] = layerCanvas(), wl = [];
       for (let bx = 0; bx < BGW; bx += R.int(70, 110)) {
         const bw = R.int(44, 70), bh = R.int(40, 64), by = 180 - bh;
         wx.fillStyle = '#24112c'; wx.fillRect(bx, by, bw, bh);
@@ -334,11 +344,11 @@ const Art = (() => {
         wx.fillStyle = '#e8f0ff'; wx.beginPath(); wx.moveTo(bx - 4, by); wx.lineTo(bx + bw / 2, by - 18); wx.lineTo(bx + bw + 4, by); wx.lineTo(bx + bw / 2, by - 14); wx.fill();
         wx.fillStyle = '#24112c'; wx.fillRect(bx + bw - 14, by - 22, 6, 14);
         for (let yy = by + 8; yy < 172; yy += 12) for (let xx = bx + 6; xx < bx + bw - 8; xx += 12)
-          if (R() < 0.7) { wx.fillStyle = R() < 0.5 ? '#ffcf6b' : '#ff9f43'; wx.fillRect(xx, yy, 6, 7); wx.fillStyle = '#24112c'; wx.fillRect(xx + 2, yy, 1, 7); wx.fillRect(xx, yy + 3, 6, 1); }
+          if (R() < 0.7) { const wc = R() < 0.5 ? '#ffcf6b' : '#ff9f43'; wx.fillStyle = wc; wx.fillRect(xx, yy, 6, 7); if (R() < 0.45) wl.push([xx + 3, yy + 3, wc, 7, R() * 6, 'warm']); wx.fillStyle = '#24112c'; wx.fillRect(xx + 2, yy, 1, 7); wx.fillRect(xx, yy + 3, 6, 1); }
         const lc = ['#ff3d5a', '#5ef0ff', '#ffd84a', '#7dff7a'];
         for (let i = 0; i <= 10; i++) { const t = i / 10, lx = bx - 4 + t * (bw + 8), ly = by + 2 + Math.sin(t * Math.PI) * 4; wx.fillStyle = lc[i % 4]; wx.fillRect(lx, ly, 2, 2); }
       }
-      layers.push({ c: w, f: 0.45 });
+      layers.push({ c: w, f: 0.45, lights: wl });
     } else if (k === 'mall' || k === 'roof') {
       if (k === 'mall') grad(['#1d0b3d', '#5a1f80', '#d84fa0', '#ffa86b']);
       else grad(['#0c0420', '#2e0e50', '#8a2a6a', '#ff7a5a']);
@@ -365,14 +375,16 @@ const Art = (() => {
           fx.fillStyle = '#3a1a5e'; fx.fillRect(bx + 14, 120, 36, 60);
           fx.fillStyle = '#d8b4e8'; fx.fillRect(bx, 104, 6, 76); fx.fillStyle = '#a880c0'; fx.fillRect(bx + 4, 104, 2, 76);
         }
+        const ml = [];
         const words = ['SALE', 'VIDEO', 'ARCADE', 'PIZZA', 'MUSIC', 'TOYS', 'TAPES', 'PAGERS', 'SODA', 'GAMES'];
         for (let i = 0; i < 10; i++) {
           const bx = i * 64 + 32, col = i % 2 ? '#46f0e0' : '#ff6fae', word = words[i], ww = Text.width(word);
           fx.fillStyle = 'rgba(20,0,40,.8)'; fx.fillRect(bx - ww / 2 - 4, 126, ww + 8, 11);
           fx.strokeStyle = col; fx.strokeRect(bx - ww / 2 - 3.5, 126.5, ww + 7, 10);
           Text.draw(fx, word, bx, 129, col, 1, 'c', null);
+          ml.push([bx, 131, col, 16, i * 1.7, 'neon']);
         }
-        layers.push({ c: f, f: 0.3 });
+        layers.push({ c: f, f: 0.3, lights: ml });
         const [pl, plx] = layerCanvas();
         for (let bx = 20; bx < BGW; bx += R.int(80, 130)) {
           plx.fillStyle = '#2a1446';
@@ -394,16 +406,16 @@ const Art = (() => {
             if (R() < 0.18) { ax.fillStyle = '#ff9bd2'; ax.fillRect(xx, yy, 1, 1); }
         }
         layers.push({ c: a, f: 0.08 });
-        const [b, bxx] = layerCanvas();
+        const [b, bxx] = layerCanvas(), bl = [];
         for (let bx = 0; bx < BGW; bx += R.int(26, 44)) {
           const bw = R.int(22, 40), bh = R.int(60, 110);
           bxx.fillStyle = '#1a0830'; bxx.fillRect(bx, 180 - bh, bw, bh);
-          if (R() < 0.5) { bxx.fillRect(bx + bw / 2, 180 - bh - 14, 1, 14); bxx.fillStyle = '#ff3d5a'; bxx.fillRect(bx + bw / 2 - 1, 180 - bh - 15, 3, 2); }
+          if (R() < 0.5) { bxx.fillRect(bx + bw / 2, 180 - bh - 14, 1, 14); bxx.fillStyle = '#ff3d5a'; bxx.fillRect(bx + bw / 2 - 1, 180 - bh - 15, 3, 2); bl.push([bx + bw / 2 + 0.5, 180 - bh - 14, '#ff3d5a', 6, R() * 6, 'beacon']); }
           for (let yy = 186 - bh; yy < 176; yy += 6) for (let xx = bx + 3; xx < bx + bw - 3; xx += 5)
             if (R() < 0.35) { bxx.fillStyle = R() < 0.6 ? '#ffd36b' : '#6bf0ff'; bxx.fillRect(xx, yy, 2, 3); }
         }
-        layers.push({ c: b, f: 0.2 });
-        const [c, cx] = layerCanvas();
+        layers.push({ c: b, f: 0.2, lights: bl });
+        const [c, cx] = layerCanvas(), cl = [];
         for (let bx = 10; bx < BGW; bx += R.int(90, 140)) {
           cx.fillStyle = '#0f0420';
           const kind = R.int(0, 2);
@@ -414,9 +426,10 @@ const Art = (() => {
             cx.fillRect(bx + 6, 150, 3, 30); cx.fillRect(bx + 47, 150, 3, 30);
             cx.fillStyle = '#ff3d8b'; cx.fillRect(bx, 120, 56, 30); cx.fillStyle = '#0f0420'; cx.fillRect(bx + 2, 122, 52, 26);
             Text.draw(cx, R() < 0.5 ? 'RAD FM' : '1-800-PIZZA', bx + 28, 132, '#6bf0ff', 1, 'c', null);
+            cl.push([bx + 28, 135, '#ff3d8b', 24, R() * 6, 'neon']);
           } else { cx.fillRect(bx, 156, 40, 24); cx.fillRect(bx + 8, 148, 10, 8); cx.fillRect(bx + 26, 150, 8, 6); }
         }
-        layers.push({ c: c, f: 0.4 });
+        layers.push({ c: c, f: 0.4, lights: cl });
       }
     } else if (k === 'pocket') {
       s.fillStyle = '#9bbc0f'; s.fillRect(0, 0, VW, VH);
@@ -499,5 +512,5 @@ const Art = (() => {
   const bgCache = {};
   const bg = ti => bgCache[ti] || (bgCache[ti] = buildBG(ti));
 
-  return { pip, chars, enemySprites, bit, tape, tapeEmpty, heart, heartEmpty, tiles, gift, giftUsed, spring, tree, bg, BGW };
+  return { pip, chars, enemySprites, bit, tape, tapeEmpty, heart, heartEmpty, tiles, gift, giftUsed, spring, tree, bg, glow, BGW };
 })();

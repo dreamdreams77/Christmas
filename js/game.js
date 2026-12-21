@@ -62,7 +62,7 @@ const G = {
     try { this.save = Object.assign(def, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }
     catch (e) { this.save = def; }
     this.save.upg = this.save.upg || {};
-    Sound.setOpt('music', this.save.music); Sound.setOpt('sfx', this.save.sfx);
+    Sound.setOpt('music', this.save.music); Sound.setOpt('sfx', this.save.sfx); applyTouchPrefs();
   },
   writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) { /* private mode */ } },
 
@@ -318,7 +318,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------------------------------------------------------------- menus
 function Menu(items, y, opts = {}) {
-  return { items, i: 0, y, rects: [], gap: opts.gap || 12, scale: opts.scale || 1 };
+  return { items, i: 0, y, rects: [], gap: opts.gap || 12, scale: opts.scale || 1, max: opts.max };
 }
 function menuUpdate(m, taps) {
   const P = Input.pressed;
@@ -332,9 +332,14 @@ function menuUpdate(m, taps) {
 }
 function menuDraw(m, cx) {
   m.rects = [];
+  const n = m.items.length, max = m.max || n;
+  const top = n > max ? clamp(m.i - Math.floor(max / 2), 0, n - max) : 0;
+  if (top > 0) Text.draw(ctx, '^', cx, m.y - 9, '#5ef0ff', 1, 'c');
+  if (top + max < n) Text.draw(ctx, 'v', cx, m.y + max * m.gap * m.scale - 3, '#5ef0ff', 1, 'c');
   m.items.forEach((it, i) => {
+    if (i < top || i >= top + max) { m.rects.push({ x: -99, y: -99, w: 0, h: 0 }); return; }
     const label = typeof it.label === 'function' ? it.label() : it.label;
-    const y = m.y + i * m.gap * m.scale, sel = i === m.i;
+    const y = m.y + (i - top) * m.gap * m.scale, sel = i === m.i;
     const w = Text.width(label, m.scale);
     if (sel) {
       ctx.fillStyle = 'rgba(255,61,139,.35)'; ctx.fillRect(cx - w / 2 - 10, y - 3, w + 20, 5 * m.scale + 6);
@@ -355,12 +360,25 @@ function optionsMenu(back) {
     ...(s.cleared >= MAIN_STAGES ? [{ label: () => 'MIDNIGHT MODE: ' + onoff(s.midnight), act: () => { s.midnight = !s.midnight; G.writeSave(); } }] : []),
     { label: 'TROPHIES', act: () => { G.trophyBack = back; G.state = 'trophies'; G.trophySel = 0; } },
     { label: () => 'BEST-RUN GHOST: ' + onoff(s.ghost !== false), act: () => { s.ghost = s.ghost === false; G.writeSave(); } },
+    { label: () => 'CITY LIGHTS: ' + onoff(s.glow !== false), act: () => { s.glow = s.glow === false; G.writeSave(); } },
+    ...(Input.isTouch ? [
+      { label: () => 'TOUCH SIZE: ' + ['SMALL', 'MEDIUM', 'LARGE'][s.tsize == null ? 1 : s.tsize], act: () => { s.tsize = ((s.tsize == null ? 1 : s.tsize) + 1) % 3; applyTouchPrefs(); G.writeSave(); } },
+      { label: () => 'TOUCH LAYOUT: ' + (s.lefty ? 'LEFT HAND' : 'RIGHT HAND'), act: () => { s.lefty = !s.lefty; applyTouchPrefs(); G.writeSave(); } }
+    ] : []),
     { label: () => 'SOUND TEST: ' + SOUND_TEST[G.stIdx || 0][1], act: () => { G.stIdx = ((G.stIdx || 0) + 1) % SOUND_TEST.length; Sound.play(SOUND_TEST[G.stIdx][0]); } },
     { label: () => (G.eraseArm ? 'SURE? PICK AGAIN' : 'ERASE SAVE'), act: () => {
       if (!G.eraseArm) { G.eraseArm = true; return; }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } G.loadSave(); G.eraseArm = false; G.sel = 0; } },
     { label: 'BACK', act: () => { G.eraseArm = false; back(); } }
-  ], 54, { gap: 11 });
+  ], 56, { gap: 11, max: 8 });
+}
+
+// on phones: bigger or smaller buttons, and buttons on the left for left-handed players
+function applyTouchPrefs() {
+  if (typeof document === 'undefined' || !document.documentElement || !document.documentElement.style) return;
+  const s = G.save, root = document.documentElement;
+  root.style.setProperty('--ts', String([0.8, 1, 1.25][s.tsize == null ? 1 : s.tsize]));
+  root.classList.toggle('lefty', !!s.lefty);
 }
 
 function goTitle() {
@@ -674,8 +692,33 @@ function drawBG(ti, camX, camY) {
     const ox = -((camX * l.f) % Art.BGW), oy = Math.round(-(camY - 12) * l.f * 0.5);
     let x = Math.floor(ox);
     if (x > 0) x -= Art.BGW;
-    for (; x < VW; x += Art.BGW) ctx.drawImage(l.c, x, oy);
+    for (; x < VW; x += Art.BGW) {
+      ctx.drawImage(l.c, x, oy);
+      if (l.lights && G.save.glow !== false) drawLights(l.lights, x, oy);
+    }
   }
+}
+
+// soft glows over lit windows, neon signs and rooftop beacons
+function drawLights(lights, x, oy) {
+  const f = G.frame;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const L of lights) {
+    const lx = x + L[0], ly = oy + L[1], r = L[3];
+    if (lx < -r || lx > VW + r) continue;
+    let a;
+    if (L[5] === 'neon') {
+      a = 0.75 + Math.sin(f * 0.07 + L[4]) * 0.12;
+      const t = (f + Math.floor(L[4] * 173)) % 420;
+      if (t < 14 && (t & 2)) a = 0.15; // a tired tube stutters now and then
+    } else if (L[5] === 'beacon') {
+      a = (f + Math.floor(L[4] * 40)) % 90 < 45 ? 0.9 : 0.1;
+    } else a = 0.55 + Math.sin(f * 0.03 + L[4]) * 0.15 + (((f + L[4] * 50) % 200) < 3 ? -0.3 : 0);
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.drawImage(Art.glow(L[2], r), Math.round(lx - r), Math.round(ly - r));
+  }
+  ctx.restore();
 }
 
 function drawSkyLife(ti) {

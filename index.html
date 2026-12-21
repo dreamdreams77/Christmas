@@ -37,6 +37,13 @@
     border-radius: 14px; font-size: 11px; background: rgba(255,255,255,.10); }
   #bF { left: max(16px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); width: 64px; height: 28px;
     border-radius: 14px; font-size: 11px; background: rgba(255,255,255,.10); }
+  /* player settings: button size (--ts) and a left-handed layout */
+  .pad { scale: var(--ts, 1); transform-origin: left bottom; }
+  #bA, #bB { scale: var(--ts, 1); transform-origin: right bottom; }
+  .lefty .pad { left: auto; right: max(14px, env(safe-area-inset-right)); transform-origin: right bottom; }
+  .lefty #bA { right: auto; left: max(16px, env(safe-area-inset-left)); transform-origin: left bottom; }
+  .lefty #bB { right: auto; left: calc(max(16px, env(safe-area-inset-left)) + 82px * var(--ts, 1)); transform-origin: left bottom; }
+  #bB { right: calc(max(16px, env(safe-area-inset-right)) + 82px * var(--ts, 1)); }
   noscript { color: #fff; }
 </style>
 </head>
